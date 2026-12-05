@@ -36,6 +36,8 @@ sealed partial class Generator
         ["LoadOp"] = new("wgpu::LoadOp<wgpu::Color>", "WgpuLoadOp"),
         ["ActionData"] = new("rune::accesskit::ActionData", "AccessKitActionData"),
         ["WindowHandle"] = new("rune::raw_window_handle::WindowHandle<'_>", "RawWindowHandle"),
+        ["Script"] = new("parley::fontique::Script", "TextScript", Copy: true),
+        ["PowerPreference"] = new("wgpu::PowerPreference", "WgpuPowerPreference", Copy: true),
         ["DisplayHandle"] = new("rune::raw_window_handle::DisplayHandle<'_>", "RawDisplayHandle"),
     };
 
@@ -54,6 +56,12 @@ sealed partial class Generator
             // It returns its argument, to fix a closure's lifetimes. A C# delegate has none to fix.
             _bound++;
             covered.Add(("rune::edit_access", "none needed: pass the delegate itself"));
+        }
+        if (_skipped.RemoveAll(s => s.Api == "rune::sync::lock_unpoisoned") == 1)
+        {
+            // It opens a std Mutex a panic poisoned. C# has no poisoning: `lock` always opens.
+            _bound++;
+            covered.Add(("rune::sync::lock_unpoisoned", "none needed: C# `lock` has no poisoning"));
         }
         foreach (var (doc, item, path, _) in _functions.Values.Where(f => f.RustPath.StartsWith("rune_ext::")))
         {

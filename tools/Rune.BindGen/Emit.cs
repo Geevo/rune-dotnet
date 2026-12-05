@@ -600,7 +600,8 @@ sealed partial class Generator
     /// <summary>A pool of real Rust functions of one signature, each forwarding to the delegate in its slot.</summary>
     string FnPool(Closure c)
     {
-        var ret = c.Ret is null ? "" : " -> " + RustFn(c.Ret);
+        // A function pointer's result can't borrow from its arguments: what it returns is `'static`.
+        var ret = c.Ret is null ? "" : " -> " + System.Text.RegularExpressions.Regex.Replace(RustFn(c.Ret), @"&(?!'|mut\b)", "&'static ");
         var type = $"fn({string.Join(", ", c.Args.Select(RustFn))}){ret}";
         if (_pools.TryGetValue(type, out var name))
         {
@@ -736,6 +737,17 @@ sealed partial class Generator
         if (header.GetProperty("is_async").GetBoolean())
         {
             throw new Skip("async fn");
+        }
+
+        // A type parameter no argument or result names is chosen by the caller (`payload.is::<T>()`), which C# can't.
+        var signature = sig.GetRawText() + fn.GetProperty("generics").GetRawText();
+        foreach (var gp in fn.GetProperty("generics").GetProperty("params").EnumerateArray())
+        {
+            if (gp.GetProperty("kind").TryGetProperty("type", out var gk) && !gk.GetProperty("is_synthetic").GetBoolean()
+                && !signature.Contains($"\"generic\":\"{gp.GetProperty("name").GetString()}\""))
+            {
+                throw new Skip($"type parameter {gp.GetProperty("name").GetString()} chosen by the caller");
+            }
         }
 
         var ctx = new Ctx(fn.GetProperty("generics"), owner, _fnSubst ?? _implSubst);

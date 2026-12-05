@@ -562,6 +562,14 @@ pub fn layer_host_new<S: 'static>(layer: usize, spec: &AppSpec<S>, state: S, vie
     unsafe { rune::embed::LayerHost::from_core_animation_layer(layer as *mut std::ffi::c_void, spec, state, viewport, scale, dark, wake) }
 }
 
+/// Moves the host to a new `CAMetalLayer *`, which must be live and outlive the host. Null once attached, or why not.
+/// covers: LayerHost::attach_core_animation_layer
+#[cfg(target_os = "macos")]
+pub fn layer_host_attach<S: 'static>(host: &mut rune::embed::LayerHost<S>, layer: usize, viewport: (f32, f32), scale: f32) -> Option<String> {
+    // SAFETY: the caller keeps the promise above, which is the one Rune asks for.
+    unsafe { host.attach_core_animation_layer(layer as *mut std::ffi::c_void, viewport, scale) }.err()
+}
+
 /// covers: LayerHost::with_compositor
 #[cfg(target_os = "macos")]
 pub fn layer_host_compositor<S: 'static>(
@@ -843,6 +851,7 @@ pub fn file_handle_writer(file: &rune::FileHandle) -> io::Result<FileWriter> { f
 /// C# delegates, which any thread may call and drop.
 struct Shared<T>(T);
 // SAFETY: `T` only holds generated closures over C# delegates, whose targets are GC handles.
+impl<T> Shared<T> { fn get(&self) -> &T { &self.0 } }
 unsafe impl<T> Send for Shared<T> {}
 unsafe impl<T> Sync for Shared<T> {}
 
@@ -895,3 +904,194 @@ pub fn menu_from_popup_menu<S: 'static>(key: String, request: &rune::PopupMenuRe
 
 /// Sets the inclusive minimum and maximum values. covers: NumberField::range
 pub fn number_field_range(field: rune_kit::NumberField, min: f64, max: f64) -> rune_kit::NumberField { field.range(min..=max) }
+
+// Generic values, ranges and results added with the 124eaa73 bump
+
+/// covers: Cx::layout_in_with
+pub fn cx_layout_in_with<S: 'static>(cx: &Cx<S>, scope: &str, key: &str, f: impl Fn([f32; 4]) -> ManagedFn + 'static) -> Option<ManagedFn> { cx.layout_in_with(scope, key, f) }
+/// covers: Cx::window_layout_in_with
+pub fn cx_window_layout_in_with<S: 'static>(cx: &Cx<S>, scope: &str, key: &str, f: impl Fn([f32; 4]) -> ManagedFn + 'static) -> Option<ManagedFn> { cx.window_layout_in_with(scope, key, f) }
+/// covers: rune::memo::layout_in_with
+pub fn memo_layout_in_with(scope: &str, key: &str, f: impl Fn([f32; 4]) -> ManagedFn + 'static) -> Option<ManagedFn> { rune::memo::layout_in_with(scope, key, f) }
+/// covers: rune::memo::window_layout_in_with
+pub fn memo_window_layout_in_with(scope: &str, key: &str, f: impl Fn([f32; 4]) -> ManagedFn + 'static) -> Option<ManagedFn> { rune::memo::window_layout_in_with(scope, key, f) }
+
+/// Sets the inclusive minimum and maximum values. covers: RangeSlider::range
+pub fn range_slider_range(slider: rune_kit::RangeSlider, min: f32, max: f32) -> rune_kit::RangeSlider { slider.range(min..=max) }
+/// Sets the inclusive minimum and maximum dates. covers: DatePicker::range
+pub fn date_picker_range(picker: rune_kit::DatePicker, min: rune_kit::DateValue, max: rune_kit::DateValue) -> rune_kit::DatePicker { picker.range(min..=max) }
+/// Sets the inclusive minimum and maximum dates. covers: DateField::range
+pub fn date_field_range(field: rune_kit::DateField, min: rune_kit::DateValue, max: rune_kit::DateValue) -> rune_kit::DateField { field.range(min..=max) }
+/// Sets the inclusive minimum and maximum times. covers: TimeField::range
+pub fn time_field_range(field: rune_kit::TimeField, min: rune_kit::TimeValue, max: rune_kit::TimeValue) -> rune_kit::TimeField { field.range(min..=max) }
+/// Sets the inclusive minimum and maximum date-times. covers: DateTimeField::range
+pub fn date_time_field_range(field: rune_kit::DateTimeField, min: rune_kit::DateTimeValue, max: rune_kit::DateTimeValue) -> rune_kit::DateTimeField { field.range(min..=max) }
+
+/// The cached value while its inputs hold, else what `compute` makes. covers: Derived::get
+pub fn derived_get(d: &rune::Derived<ManagedFn>, compute: impl FnOnce() -> ManagedFn) -> ManagedFn { (*d.get(compute)).clone() }
+/// As `derived_get`, also recomputing when `key` changes. covers: Derived::get_or_compute
+pub fn derived_get_or_compute(d: &rune::Derived<ManagedFn>, key: &str, compute: impl FnOnce() -> ManagedFn) -> ManagedFn { (*d.get_or_compute(key, compute)).clone() }
+
+
+/// Runs `f` on the shared window keyed `key`, or returns null when none is open. covers: Runtime::with_window
+pub fn runtime_with_window<S: 'static>(rt: &mut Runtime<S>, key: &str, f: impl FnOnce(&mut Runtime<S>) -> ManagedFn) -> Option<ManagedFn> { rt.with_window(key, f) }
+/// Runs `f` with the device and queue, or returns null once the device is lost. covers: GpuHandle::with
+pub fn gpu_handle_with(handle: &rune::GpuHandle, f: impl FnOnce(&wgpu::Device, &wgpu::Queue) -> ManagedFn) -> Option<ManagedFn> { handle.with(f) }
+
+// In-app drag payloads: any managed object
+
+/// covers: DragPayload::new
+pub fn drag_payload_new(value: ManagedFn) -> rune::DragPayload { rune::DragPayload::new(value) }
+/// covers: DragPayload::tagged
+pub fn drag_payload_tagged(tag: &str, value: ManagedFn) -> rune::DragPayload { rune::DragPayload::tagged(tag, value) }
+/// The managed object the payload was made with, or null for one made another way. covers: DragPayload::downcast_ref
+pub fn drag_payload_downcast_ref(payload: &rune::DragPayload) -> Option<ManagedFn> { payload.downcast_ref::<ManagedFn>().cloned() }
+/// Whether the payload was made from a managed object. covers: DragPayload::is
+pub fn drag_payload_is(payload: &rune::DragPayload) -> bool { payload.is::<ManagedFn>() }
+/// A number that is the same for payloads of one Rust type. covers: DragPayload::type_id
+pub fn drag_payload_type_id(payload: &rune::DragPayload) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    payload.type_id().hash(&mut h);
+    h.finish()
+}
+/// The managed object the dragged payload was made with, or null. covers: PayloadHover::downcast_ref
+pub fn payload_hover_downcast_ref(hover: &rune::PayloadHover) -> Option<ManagedFn> { hover.payload().downcast_ref::<ManagedFn>().cloned() }
+/// covers: El::drag_payload
+pub fn el_drag_payload(el: El, payload: ManagedFn) -> El { el.drag_payload(payload) }
+/// Accepts only payloads made from a managed object. covers: El::on_payload_drop_as
+pub fn el_on_payload_drop_as<S: 'static>(el: El, f: impl Fn(&mut S, ManagedFn, rune::PointerEvent, &mut Tx) + 'static) -> El {
+    el.on_payload_drop_as::<S, ManagedFn>(move |s, v, p, tx| f(s, v.clone(), p, tx))
+}
+
+// Lists and timestamps
+
+/// covers: LaunchArgs::new
+pub fn launch_args_new(args: Vec<String>, cwd: Option<PathBuf>) -> rune::LaunchArgs { rune::LaunchArgs::new(args.into_iter().map(Into::into).collect(), cwd) }
+/// The arguments as strings: one that isn't valid UTF-8 is lossy. covers: LaunchArgs::args, LaunchArgs.args
+pub fn launch_args_args(launch: &rune::LaunchArgs) -> Vec<String> { launch.args.iter().map(|a| a.to_string_lossy().into_owned()).collect() }
+/// covers: LoginItemOptions::args
+pub fn login_item_options_args(options: rune::LoginItemOptions, args: Vec<String>) -> rune::LoginItemOptions { options.args(args) }
+/// covers: MessageDialog::buttons
+pub fn message_dialog_buttons(dialog: rune::MessageDialog, buttons: Vec<String>) -> rune::MessageDialog { dialog.buttons(buttons) }
+/// covers: SpotlightItem::keywords
+pub fn spotlight_item_keywords(item: rune::SpotlightItem, keywords: Vec<String>) -> rune::SpotlightItem { item.keywords(keywords) }
+/// `at` is the time since the Unix epoch. covers: SpotlightItem::expiration
+pub fn spotlight_item_expiration(item: rune::SpotlightItem, at: std::time::Duration) -> rune::SpotlightItem { item.expiration(std::time::UNIX_EPOCH + at) }
+/// Null once removed, or why it wasn't. covers: rune::spotlight_delete
+pub fn spotlight_delete(ids: Vec<String>) -> Option<rune::SpotlightError> { rune::spotlight_delete(ids).err() }
+
+// Script fallback fonts
+
+/// The font family each script falls back to. covers: App::script_fallbacks
+pub fn app_script_fallbacks<S: 'static>(app: App<S>, entries: Vec<(rune::ScriptTag, String)>) -> App<S> { app.script_fallbacks(entries) }
+/// covers: Runtime::set_script_fallbacks
+pub fn runtime_set_script_fallbacks<S: 'static>(rt: &mut Runtime<S>, entries: Vec<(rune::ScriptTag, String)>) { rt.set_script_fallbacks(entries) }
+/// covers: Tx::set_script_fallbacks
+pub fn tx_set_script_fallbacks(tx: &mut Tx, entries: Vec<(rune::ScriptTag, String)>) { tx.set_script_fallbacks(entries) }
+/// Whether the map changed. covers: TextSystem::set_script_fallbacks
+pub fn text_system_set_script_fallbacks(text: &mut rune::text::TextSystem, entries: Vec<(rune::ScriptTag, String)>) -> bool { text.set_script_fallbacks(entries) }
+/// covers: rune::text::set_script_fonts
+pub fn set_script_fonts(entries: Vec<(rune::ScriptTag, String)>) { rune::text::set_script_fonts(entries) }
+
+// GPU policy
+
+/// A GPU's limits, by the name of each in wgpu: `max_texture_dimension_2d`, `max_buffer_size` and so on.
+pub struct GpuLimits(wgpu::Limits);
+
+trait Narrow { fn narrow(v: u64) -> Self; }
+impl Narrow for u32 { fn narrow(v: u64) -> u32 { v.try_into().unwrap_or(u32::MAX) } }
+impl Narrow for u64 { fn narrow(v: u64) -> u64 { v } }
+
+macro_rules! limit_fields {
+    ($($f:ident),* $(,)?) => {
+        impl GpuLimits {
+            /// The limit named `name`, or null for a name wgpu doesn't have.
+            pub fn get(&self, name: &str) -> Option<u64> {
+                match name { $(stringify!($f) => Some(self.0.$f as u64),)* _ => None }
+            }
+            /// Sets the limit named `name`, saturating at what it holds; false for a name wgpu doesn't have.
+            pub fn set(&mut self, name: &str, value: u64) -> bool {
+                match name { $(stringify!($f) => { self.0.$f = Narrow::narrow(value); true })* _ => false }
+            }
+            /// Every name `get` and `set` take.
+            pub fn names() -> Vec<String> { vec![$(stringify!($f).to_string()),*] }
+        }
+    };
+}
+limit_fields!(
+    max_texture_dimension_1d, max_texture_dimension_2d, max_texture_dimension_3d, max_texture_array_layers,
+    max_bind_groups, max_bind_groups_plus_vertex_buffers, max_bindings_per_bind_group,
+    max_dynamic_uniform_buffers_per_pipeline_layout, max_dynamic_storage_buffers_per_pipeline_layout,
+    max_sampled_textures_per_shader_stage, max_samplers_per_shader_stage, max_storage_buffers_per_shader_stage,
+    max_storage_textures_per_shader_stage, max_uniform_buffers_per_shader_stage,
+    max_uniform_buffer_binding_size, max_storage_buffer_binding_size, max_vertex_buffers, max_buffer_size,
+    max_vertex_attributes, max_vertex_buffer_array_stride, max_inter_stage_shader_variables,
+    min_uniform_buffer_offset_alignment, min_storage_buffer_offset_alignment, max_color_attachments,
+    max_color_attachment_bytes_per_sample, max_compute_workgroup_storage_size,
+    max_compute_invocations_per_workgroup, max_compute_workgroup_size_x, max_compute_workgroup_size_y,
+    max_compute_workgroup_size_z, max_compute_workgroups_per_dimension,
+);
+
+/// `modify` gets what the adapter supports and the limits to ask for, which it changes in place. covers: App::gpu_limits
+pub fn app_gpu_limits<S: 'static>(app: App<S>, modify: impl Fn(&GpuLimits, &mut GpuLimits) + 'static) -> App<S> {
+    let modify = Shared(modify);
+    app.gpu_limits(move |supported, wanted| {
+        let (supported, mut asked) = (GpuLimits(supported.clone()), GpuLimits(wanted.clone()));
+        modify.get()(&supported, &mut asked);
+        *wanted = asked.0;
+    })
+}
+/// covers: rune::set_gpu_limits
+pub fn set_gpu_limits(modify: impl Fn(&GpuLimits, &mut GpuLimits) + 'static) {
+    let modify = Shared(modify);
+    rune::set_gpu_limits(move |supported, wanted| {
+        let (supported, mut asked) = (GpuLimits(supported.clone()), GpuLimits(wanted.clone()));
+        modify.get()(&supported, &mut asked);
+        *wanted = asked.0;
+    })
+}
+
+// Audio input
+
+/// Up to `max` samples from the stream, oldest first. covers: AudioInputStream::try_read_samples
+pub fn audio_input_try_read_samples(stream: &rune::AudioInputStream, max: u32) -> Vec<f32> {
+    let mut samples = vec![0.0; max as usize];
+    let n = stream.try_read_samples(&mut samples);
+    samples.truncate(n);
+    samples
+}
+/// The samples each block of audio carries, on the capture thread. covers: AudioInputStream::set_callback
+pub fn audio_input_set_callback(stream: &rune::AudioInputStream, callback: impl Fn(&[f32]) + 'static) {
+    let c = Shared(callback);
+    stream.set_callback(Some(Arc::new(move |samples: &[f32]| c.get()(samples))))
+}
+/// Stops calling the callback `audio_input_set_callback` set.
+pub fn audio_input_clear_callback(stream: &rune::AudioInputStream) { stream.set_callback(None) }
+
+// Results that finish on a later frame
+
+/// `on_result` gets the pixels, or why none. covers: Tx::capture_frame
+pub fn tx_capture_frame<S: 'static>(tx: &mut Tx, on_result: impl FnOnce(&mut S, Option<rune::FramePixels>, Option<rune::CaptureError>, &mut Tx) + 'static) {
+    tx.capture_frame(move |s: &mut S, r, tx| match r { Ok(p) => on_result(s, Some(p), None, tx), Err(e) => on_result(s, None, Some(e), tx) })
+}
+/// covers: Tx::capture_frame_rect
+pub fn tx_capture_frame_rect<S: 'static>(tx: &mut Tx, rect: [f32; 4], on_result: impl FnOnce(&mut S, Option<rune::FramePixels>, Option<rune::CaptureError>, &mut Tx) + 'static) {
+    tx.capture_frame_rect(rect, move |s: &mut S, r, tx| match r { Ok(p) => on_result(s, Some(p), None, tx), Err(e) => on_result(s, None, Some(e), tx) })
+}
+/// `on_result` gets the pixels, or the error text. covers: Tx::capture_subtree
+pub fn tx_capture_subtree<S: 'static>(tx: &mut Tx, key: &str, on_result: impl FnOnce(&mut S, Option<rune::Pixels>, Option<String>, &mut Tx) + 'static) {
+    tx.capture_subtree(key, move |s: &mut S, r, tx| match r { Ok(p) => on_result(s, Some(p), None, tx), Err(e) => on_result(s, None, Some(e), tx) })
+}
+/// `on_result` gets null when the text was copied, or why it wasn't. covers: Tx::copy_then
+pub fn tx_copy_then<S: 'static>(tx: &mut Tx, text: &str, on_result: impl FnOnce(&mut S, Option<rune::CopyError>, &mut Tx) + 'static) {
+    tx.copy_then(text, move |s: &mut S, r, tx| on_result(s, r.err(), tx))
+}
+/// covers: Tx::copy_rich_then
+pub fn tx_copy_rich_then<S: 'static>(tx: &mut Tx, content: rune::ClipboardContent, on_result: impl FnOnce(&mut S, Option<rune::CopyError>, &mut Tx) + 'static) {
+    tx.copy_rich_then(content, move |s: &mut S, r, tx| on_result(s, r.err(), tx))
+}
+/// covers: Tx::copy_formats_then
+pub fn tx_copy_formats_then<S: 'static>(tx: &mut Tx, offer: rune::ClipboardOffer, on_result: impl FnOnce(&mut S, Option<rune::CopyError>, &mut Tx) + 'static) {
+    tx.copy_formats_then(offer, move |s: &mut S, r, tx| on_result(s, r.err(), tx))
+}
