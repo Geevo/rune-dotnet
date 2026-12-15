@@ -14,7 +14,7 @@ jobs:
         dotnet: ['10', '11']
     name: build (${{ matrix.os }}, .NET ${{ matrix.dotnet }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: 240
     env:
       RuneTfm: ${{ matrix.dotnet == '11' && 'net11.0' || '' }}
     steps:
