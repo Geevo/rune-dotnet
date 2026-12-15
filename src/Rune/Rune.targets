@@ -41,6 +41,11 @@
       <NativeLibrary Include="$(RuneLib)" />
     </ItemGroup>
 
+    <!-- wgpu-hal's DX12 backend reads adapter details through SetupAPI. -->
+    <ItemGroup Condition="'$(RuneIsWindows)' == 'true'">
+      <LinkerArg Include="setupapi.lib" />
+    </ItemGroup>
+
     <!-- Linking needs libxkbcommon.so, which comes with the development package. Without it, a link
          to the runtime library stands in, as the shim in native/rune-capi/build.rs does for Cargo. -->
     <ItemGroup Condition="'$(RuneIsLinux)' == 'true'">
