@@ -13,7 +13,7 @@ sealed partial class Generator(List<Doc> docs)
     static readonly HashSet<string> Denied = [.. File.Exists(DenyFile) ? File.ReadAllLines(DenyFile).Select(l => l.Split('#')[0].Trim()).Where(l => l != "") : []];
     const string DenyFile = "tools/Rune.BindGen/deny.txt";
 
-    static readonly HashSet<string> Split = ["rune_core", "rune_edit", "rune_gpu", "rune_image", "rune_media", "rune_spell", "rune_text"];
+    static readonly HashSet<string> Split = ["rune_core", "rune_edit", "rune_gpu", "rune_image", "rune_media", "rune_spell", "rune_text", "rune_kit_core", "rune_transfer", "rune_render", "rune_present", "rune_paint", "rune_window", "rune_staging", "rune_taffy", "rune_a11y", "rune_headless"];
 
     readonly Dictionary<string, TypeInfo> _types = [];
     readonly Dictionary<string, (Doc Doc, JsonElement Item, string RustPath, string Module)> _functions = [];
@@ -106,6 +106,11 @@ sealed partial class Generator(List<Doc> docs)
         else if (inner.TryGetProperty("module", out _))
         {
             var key = $"{path}::{name}";
+            // One window system's accessibility adapter, which the other platform's build doesn't have: a host's windowing code owns it.
+            if (path.EndsWith("::accesskit") && name is "macos" or "linux" or "windows")
+            {
+                return;
+            }
             if (_visited.Add(key))
             {
                 Walk(doc, item, key, csModule == "" ? name! : $"{csModule}_{name}");
@@ -500,7 +505,7 @@ sealed partial class Generator(List<Doc> docs)
             case "Effects" when Map(doc, FirstArg(rp), ctx, inClosure) is not Managed and var effect:
                 var effects = $"rune::machine::Effects<{RustT(effect)}>";
                 return new Wire(new Adapt(new Seq(effect, SeqMode.Vec), effects, Wire.Data(effect) + "[]",
-                    x => $"{{ let mut e_ = {effects}::none(); e_.extend({x}); e_ }}",
+                    x => $"{{ let mut e_ = rune::machine::Effects::<{RustT(effect)}>::none(); e_.extend({x}); e_ }}",
                     (v, r) => ($"{(r ? $"{v}.clone()" : v)}.into_iter().collect::<Vec<_>>()", false), c => c, c => c));
             // What's left of a list being iterated (`EffectsIter::Many`).
             case "IntoIter" when Map(doc, FirstArg(rp), ctx, inClosure) is var left:
@@ -535,11 +540,20 @@ sealed partial class Generator(List<Doc> docs)
         {
             throw new Skip("closure argument shape");
         }
+        // The erased forms hand the closure a borrow of the state map, which `own()` can't carry across.
+        if (args.Any(a => a is Obj { T.Short: "StateAccess" or "StateRef" }))
+        {
+            throw new Skip("erased state access");
+        }
         args = args.Select(a => a is Flat or Opt or Ref or Seq ? new Wire(a) : a).ToList();
         Ty? ret = output.ValueKind == JsonValueKind.Null ? null : Map(doc, output, ctx, true);
         if (ret is Wire { Inner: Handle wired })
         {
             ret = wired;
+        }
+        if (ret is Wire { Inner: Opt { Inner: Handle { Mut: true } } })
+        {
+            throw new Skip("closure return shape");
         }
         // `Fn(&mut S) -> &mut T` and `Fn(&S) -> &T`: the borrow points into state the managed side already holds.
         bool projection = ret is Handle hr && args is [State st] && hr.Mut == st.Mut;
@@ -570,13 +584,20 @@ sealed partial class Generator(List<Doc> docs)
                 case "Fn" or "FnMut" or "FnOnce":
                     var par = tr.GetProperty("args").GetProperty("parenthesized");
                     return ClosureOf(doc, [.. par.GetProperty("inputs").EnumerateArray()], par.GetProperty("output"), ctx);
+                // Rune takes a closure, a `&mut S` one or one that also takes the `&mut Tx`; the first is what C# passes.
+                case "IntoPressHandler":
+                    return _pressTx && _types.Values.FirstOrDefault(x => x.Canon.EndsWith("::Tx") || x.Canon == "Tx") is { } tx
+                        ? new Closure([new State(true), RefOf(tx, true, true)], null)
+                        : new Closure([new State(true)], null);
+                case "IntoTextStr" or "IntoMemoKey":
+                    return new Str(StrMode.Owned);
                 case "Display":
                     return new Str(StrMode.Owned, Shown: true);
                 case "Hash":
                     return new Hashed();
                 case "Into":
                     var into = Map(doc, tr.GetProperty("args").GetProperty("angle_bracketed").GetProperty("args")[0].GetProperty("type"), ctx, inClosure);
-                    return into is Str ? new Str(StrMode.Owned) : into is Wire { Inner: Adapt { Repr: Seq or Str } shim } ? shim.Repr : into;
+                    return into is Str ? new Str(StrMode.Owned) : into is Wire { Inner: Adapt { Repr: Seq or Str } shim } ? (shim.Repr is Seq { Item: not (Prim or Value or Element or Obj or FnPtr) } ? new Wire(shim.Repr) : shim.Repr) : into;
                 case "AsRef":
                     var asRef = tr.GetProperty("args").GetProperty("angle_bracketed").GetProperty("args")[0].GetProperty("type");
                     if (asRef.TryGetProperty("primitive", out var s) && s.GetString() == "str")

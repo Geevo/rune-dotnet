@@ -84,6 +84,25 @@ sealed partial class Generator
                 var flat = new Flat([at, at], false);
                 return new Wire(new Adapt(flat, $"std::ops::Range<{RustT(at)}>", Wire.Data(flat),
                     x => $"{{ let (s_, e_) = {x}; s_..e_ }}", (v, _) => ($"({v}.start, {v}.end)", false), c => c, c => c));
+            case "RangeInclusive" when args.Count == 1:
+                var ia = Map(doc, args[0], ctx, inClosure);
+                if (ia is not (Prim or Value))
+                {
+                    throw new Skip("type RangeInclusive");
+                }
+                var iflat = new Flat([ia, ia], false);
+                return new Wire(new Adapt(iflat, $"std::ops::RangeInclusive<{RustT(ia)}>", Wire.Data(iflat),
+                    x => $"{{ let (s_, e_) = {x}; s_..=e_ }}", (v, r) => ($"({v}.start().clone(), {v}.end().clone())", false), c => c, c => c));
+            case "NonZeroU8" or "NonZeroU16" or "NonZeroU32" or "NonZeroU64" or "NonZeroUsize":
+                var nz = name["NonZero".Length..].ToLowerInvariant();
+                var nzRepr = (Prim)Primitive(nz);
+                return new Wire(new Adapt(nzRepr, $"std::num::{name}", nzRepr.Cs,
+                    x => $"std::num::{name}::new({x}).unwrap_or(std::num::{name}::MIN)", (v, r) => ($"{(r ? "(*" + v + ")" : v)}.get()", false), c => c, c => c));
+            case "SystemTime":
+                return new Wire(new Adapt(new Prim("f64", "double"), "std::time::SystemTime", "global::System.DateTimeOffset",
+                    x => $"(std::time::UNIX_EPOCH + std::time::Duration::from_secs_f64(({x}).max(0.0)))",
+                    (v, r) => ($"{(r ? "(*" + v + ")" : v)}.duration_since(std::time::UNIX_EPOCH).map(|d_| d_.as_secs_f64()).unwrap_or(0.0)", false),
+                    c => $"({c}.ToUnixTimeMilliseconds() / 1000.0)", c => $"global::System.DateTimeOffset.FromUnixTimeMilliseconds((long)({c} * 1000.0))"));
             case "Duration":
                 return new Wire(new Adapt(new Prim("f64", "double"), "std::time::Duration", "global::System.TimeSpan",
                     x => $"wire_dur({x})", (v, _) => ($"{v}.as_secs_f64()", false), c => $"{c}.TotalSeconds", c => $"global::System.TimeSpan.FromSeconds({c})"));

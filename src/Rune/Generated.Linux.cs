@@ -5,6 +5,11 @@ using System.Runtime.InteropServices;
 
 namespace Rune;
 
+public readonly unsafe partial struct ClipboardImage
+{
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public global::Rune.RgbaImage? ToRgba() { nint o0; { return N.rune_gen_clipboardimage_to_rgba(P, &o0) ? new global::Rune.RgbaImage(o0) : null; } }
+}
+
 [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public readonly unsafe partial struct Dmabuf
 {
     readonly nint _p;
@@ -15,6 +20,12 @@ namespace Rune;
     /// <summary>Drops an object nothing consumed.</summary>
     [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public void Free() => N.rune_gen_dmabuf_free(O);
     [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static global::Rune.Dmabuf New(global::Rune.ArcDmabufBuffer buffer) { { return new global::Rune.Dmabuf(N.rune_gen_dmabuf_new(buffer.O)); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public global::Rune.Dmabuf WithProducerFence(global::Rune.ProducerFence fence) { { return new global::Rune.Dmabuf(N.rune_gen_dmabuf_with_producer_fence(O, fence.O)); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public bool HasProducerFence() { { return N.rune_gen_dmabuf_has_producer_fence(P); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public global::Rune.Dmabuf WithColor(global::Rune.ColorInfo color) { { return new global::Rune.Dmabuf(N.rune_gen_dmabuf_with_color(O, color)); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public global::Rune.Dmabuf WithFullRange(bool full_range) { { return new global::Rune.Dmabuf(N.rune_gen_dmabuf_with_full_range(O, full_range)); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public global::Rune.Dmabuf WithHdrPeakNits(float peak_nits) { { return new global::Rune.Dmabuf(N.rune_gen_dmabuf_with_hdr_peak_nits(O, peak_nits)); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public float? HdrPeakNits() { float o0; { return N.rune_gen_dmabuf_hdr_peak_nits(P, &o0) ? o0 : null; } }
 }
 
 [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public readonly unsafe partial struct DmabufBuffer
@@ -26,7 +37,12 @@ namespace Rune;
     internal DmabufBuffer(nint p, uint scope = 0) { _p = p; _s = scope; }
     /// <summary>Drops an object nothing consumed.</summary>
     [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public void Free() => N.rune_gen_dmabufbuffer_free(O);
-    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static global::Rune.DmabufBuffer New(global::Rune.DmabufPlane plane, (uint, uint) size, uint fourcc) { { return WireReader.Read<global::Rune.DmabufBuffer>(N.rune_gen_dmabufbuffer_new(plane.O, size.Item1, size.Item2, fourcc), static q4177 => q4177.Checked<global::Rune.DmabufBuffer>(static q4178 => new global::Rune.DmabufBuffer(q4178.Raw<nint>()))); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static global::Rune.DmabufBuffer New(global::Rune.DmabufPlane plane, (uint, uint) size, uint fourcc) { { return WireReader.Read<global::Rune.DmabufBuffer>(N.rune_gen_dmabufbuffer_new(plane.O, size.Item1, size.Item2, fourcc), static q12376 => q12376.Checked<global::Rune.DmabufBuffer>(static q12377 => new global::Rune.DmabufBuffer(q12377.Raw<nint>()))); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static global::Rune.DmabufBuffer FromPlanes(global::System.ReadOnlySpan<global::Rune.DmabufPlane> planes, (uint, uint) size, uint fourcc) { var planes__0h = new nint[planes.Length]; for (int planes__0i = 0; planes__0i < planes__0h.Length; planes__0i++) planes__0h[planes__0i] = planes[planes__0i].O; fixed (nint* planes__0p = planes__0h) { return WireReader.Read<global::Rune.DmabufBuffer>(N.rune_gen_dmabufbuffer_from_planes(planes__0p, (nuint)planes.Length, size.Item1, size.Item2, fourcc), static q12381 => q12381.Checked<global::Rune.DmabufBuffer>(static q12382 => new global::Rune.DmabufBuffer(q12382.Raw<nint>()))); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public uint Fourcc() { { return N.rune_gen_dmabufbuffer_fourcc(P); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public ulong Modifier() { { return N.rune_gen_dmabufbuffer_modifier(P); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public (uint, uint) Size() { uint o0; uint o1; { N.rune_gen_dmabufbuffer_size(P, &o0, &o1); return (o0, o1); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public nuint PlaneCount() { { return N.rune_gen_dmabufbuffer_plane_count(P); } }
 }
 
 [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public readonly unsafe partial struct DmabufPlane
@@ -43,6 +59,11 @@ namespace Rune;
     [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public ulong Modifier { get => N.rune_gen_dmabufplane_field_get_modifier(P); set { { N.rune_gen_dmabufplane_field_set_modifier(P, value); } } }
 }
 
+public readonly unsafe partial struct GpuFrame
+{
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static global::Rune.GpuFrame FromDmabuf(global::Rune.Dmabuf frame) { { return new global::Rune.GpuFrame(N.rune_gen_gpuframe_from_dmabuf(frame.O)); } }
+}
+
 [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public readonly unsafe partial struct ImportTarget
 {
     readonly nint _p;
@@ -52,12 +73,13 @@ namespace Rune;
     internal ImportTarget(nint p, uint scope = 0) { _p = p; _s = scope; }
     /// <summary>Drops an object nothing consumed.</summary>
     [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public void Free() => N.rune_gen_importtarget_free(O);
-    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public string? RenderNode { get => WireReader.Read<string?>(N.rune_gen_importtarget_field_get_render_node(P), static q1103 => (q1103.Tag() ? q1103.Str() : (string?)null)); set { byte[] value__2b = Interop.Utf8((value ?? "")); fixed (byte* value__2p = value__2b) { N.rune_gen_importtarget_field_set_render_node(P, value != null, value__2p, (nuint)value__2b.Length); } } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public string? RenderNode { get => WireReader.Read<string?>(N.rune_gen_importtarget_field_get_render_node(P), static q3332 => (q3332.Tag() ? q3332.Str() : (string?)null)); set { byte[] value__2b = Interop.Utf8((value ?? "")); fixed (byte* value__2p = value__2b) { N.rune_gen_importtarget_field_set_render_node(P, value != null, value__2p, (nuint)value__2b.Length); } } }
 }
 
 public readonly unsafe partial struct NativeSurface
 {
     [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public void PushDmabuf(global::Rune.Dmabuf frame, ulong frame_id) { { WireReader.Check(N.rune_gen_nativesurface_push_dmabuf(P, frame.O, frame_id)); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public void PushDmabufOriented(global::Rune.Dmabuf frame, ulong frame_id, global::Rune.Orient orient) { { WireReader.Check(N.rune_gen_nativesurface_push_dmabuf_oriented(P, frame.O, frame_id, orient.O)); } }
 }
 
 [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public readonly unsafe partial struct ArcDmabufBuffer
@@ -84,9 +106,28 @@ public static unsafe partial class Ext
 
 public static unsafe partial class NativeSurfaceLinux
 {
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static (uint, ulong)[] ImportFormats() { { return WireReader.Read<(uint, ulong)[]>(N.rune_gen_rune__native_surface__linux__import_formats(), static q19745 => q19745.List<(uint, ulong)>(static q19746 => (q19746.Raw<uint>(), q19746.Raw<ulong>()))); } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static (uint, ulong)[] ImportFormatsForDevice(global::Rune.WgpuDevice device) { { return WireReader.Read<(uint, ulong)[]>(N.rune_gen_rune__native_surface__linux__import_formats_for_device(device.P), static q19754 => q19754.List<(uint, ulong)>(static q19755 => (q19755.Raw<uint>(), q19755.Raw<ulong>()))); } }
     [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static global::Rune.ImportTarget? ImportTarget() { nint o0; { return N.rune_gen_rune__native_surface__linux__import_target(&o0) ? new global::Rune.ImportTarget(o0) : null; } }
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static uint DrmFormatAbgr16161616f => N.rune_gen_const_rune__native_surface__linux__drm_format_abgr16161616f();
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static uint DrmFormatAbgr2101010 => N.rune_gen_const_rune__native_surface__linux__drm_format_abgr2101010();
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static uint DrmFormatAbgr8888 => N.rune_gen_const_rune__native_surface__linux__drm_format_abgr8888();
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static uint DrmFormatArgb2101010 => N.rune_gen_const_rune__native_surface__linux__drm_format_argb2101010();
     [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static uint DrmFormatArgb8888 => N.rune_gen_const_rune__native_surface__linux__drm_format_argb8888();
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static ulong DrmFormatModInvalid => N.rune_gen_const_rune__native_surface__linux__drm_format_mod_invalid();
     [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static ulong DrmFormatModLinear => N.rune_gen_const_rune__native_surface__linux__drm_format_mod_linear();
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static uint DrmFormatNv12 => N.rune_gen_const_rune__native_surface__linux__drm_format_nv12();
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static uint DrmFormatP010 => N.rune_gen_const_rune__native_surface__linux__drm_format_p010();
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static uint DrmFormatXbgr16161616f => N.rune_gen_const_rune__native_surface__linux__drm_format_xbgr16161616f();
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static uint DrmFormatXbgr2101010 => N.rune_gen_const_rune__native_surface__linux__drm_format_xbgr2101010();
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static uint DrmFormatXbgr8888 => N.rune_gen_const_rune__native_surface__linux__drm_format_xbgr8888();
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static uint DrmFormatXrgb2101010 => N.rune_gen_const_rune__native_surface__linux__drm_format_xrgb2101010();
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static uint DrmFormatXrgb8888 => N.rune_gen_const_rune__native_surface__linux__drm_format_xrgb8888();
+}
+
+public static unsafe partial class WgpuPick
+{
+    [global::System.Runtime.Versioning.SupportedOSPlatform("linux")] public static global::Rune.CompositorDevice? CompositorDeviceFromDevT(ulong dev) { nint o0; { return N.rune_gen_rune__wgpu__pick__compositor_device_from_dev_t(dev, &o0) ? new global::Rune.CompositorDevice(o0) : null; } }
 }
 
 internal static unsafe partial class N
@@ -115,22 +156,80 @@ internal static unsafe partial class N
     public static Utf8Ref rune_gen_importtarget_field_get_render_node(nint h) { var r = rune_gen_importtarget_field_get_render_node__(h); Interop.Rethrow(); return r; }
     [DllImport(Lib, EntryPoint = "rune_gen_importtarget_field_set_render_node")] static extern void rune_gen_importtarget_field_set_render_node__(nint h, bool v_has, byte* v_p, nuint v_l);
     public static void rune_gen_importtarget_field_set_render_node(nint h, bool v_has, byte* v_p, nuint v_l) { rune_gen_importtarget_field_set_render_node__(h, v_has, v_p, v_l); Interop.Rethrow(); }
+    [DllImport(Lib, EntryPoint = "rune_gen_clipboardimage_to_rgba")] static extern bool rune_gen_clipboardimage_to_rgba__(nint h, nint* o0);
+    public static bool rune_gen_clipboardimage_to_rgba(nint h, nint* o0) { var r = rune_gen_clipboardimage_to_rgba__(h, o0); Interop.Rethrow(); return r; }
     [DllImport(Lib, EntryPoint = "rune_gen_dmabuf_new")] static extern nint rune_gen_dmabuf_new__(nint p_buffer);
     public static nint rune_gen_dmabuf_new(nint p_buffer) { var r = rune_gen_dmabuf_new__(p_buffer); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_dmabuf_with_producer_fence")] static extern nint rune_gen_dmabuf_with_producer_fence__(nint h, nint p_fence);
+    public static nint rune_gen_dmabuf_with_producer_fence(nint h, nint p_fence) { var r = rune_gen_dmabuf_with_producer_fence__(h, p_fence); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_dmabuf_has_producer_fence")] static extern bool rune_gen_dmabuf_has_producer_fence__(nint h);
+    public static bool rune_gen_dmabuf_has_producer_fence(nint h) { var r = rune_gen_dmabuf_has_producer_fence__(h); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_dmabuf_with_color")] static extern nint rune_gen_dmabuf_with_color__(nint h, global::Rune.ColorInfo p_color);
+    public static nint rune_gen_dmabuf_with_color(nint h, global::Rune.ColorInfo p_color) { var r = rune_gen_dmabuf_with_color__(h, p_color); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_dmabuf_with_full_range")] static extern nint rune_gen_dmabuf_with_full_range__(nint h, bool p_full_range);
+    public static nint rune_gen_dmabuf_with_full_range(nint h, bool p_full_range) { var r = rune_gen_dmabuf_with_full_range__(h, p_full_range); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_dmabuf_with_hdr_peak_nits")] static extern nint rune_gen_dmabuf_with_hdr_peak_nits__(nint h, float p_peak_nits);
+    public static nint rune_gen_dmabuf_with_hdr_peak_nits(nint h, float p_peak_nits) { var r = rune_gen_dmabuf_with_hdr_peak_nits__(h, p_peak_nits); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_dmabuf_hdr_peak_nits")] static extern bool rune_gen_dmabuf_hdr_peak_nits__(nint h, float* o0);
+    public static bool rune_gen_dmabuf_hdr_peak_nits(nint h, float* o0) { var r = rune_gen_dmabuf_hdr_peak_nits__(h, o0); Interop.Rethrow(); return r; }
     [DllImport(Lib, EntryPoint = "rune_gen_dmabufbuffer_new")] static extern Utf8Ref rune_gen_dmabufbuffer_new__(nint p_plane, uint p_size_0, uint p_size_1, uint p_fourcc);
     public static Utf8Ref rune_gen_dmabufbuffer_new(nint p_plane, uint p_size_0, uint p_size_1, uint p_fourcc) { var r = rune_gen_dmabufbuffer_new__(p_plane, p_size_0, p_size_1, p_fourcc); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_dmabufbuffer_from_planes")] static extern Utf8Ref rune_gen_dmabufbuffer_from_planes__(nint* p_planes_p, nuint p_planes_l, uint p_size_0, uint p_size_1, uint p_fourcc);
+    public static Utf8Ref rune_gen_dmabufbuffer_from_planes(nint* p_planes_p, nuint p_planes_l, uint p_size_0, uint p_size_1, uint p_fourcc) { var r = rune_gen_dmabufbuffer_from_planes__(p_planes_p, p_planes_l, p_size_0, p_size_1, p_fourcc); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_dmabufbuffer_fourcc")] static extern uint rune_gen_dmabufbuffer_fourcc__(nint h);
+    public static uint rune_gen_dmabufbuffer_fourcc(nint h) { var r = rune_gen_dmabufbuffer_fourcc__(h); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_dmabufbuffer_modifier")] static extern ulong rune_gen_dmabufbuffer_modifier__(nint h);
+    public static ulong rune_gen_dmabufbuffer_modifier(nint h) { var r = rune_gen_dmabufbuffer_modifier__(h); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_dmabufbuffer_size")] static extern void rune_gen_dmabufbuffer_size__(nint h, uint* o0, uint* o1);
+    public static void rune_gen_dmabufbuffer_size(nint h, uint* o0, uint* o1) { rune_gen_dmabufbuffer_size__(h, o0, o1); Interop.Rethrow(); }
+    [DllImport(Lib, EntryPoint = "rune_gen_dmabufbuffer_plane_count")] static extern nuint rune_gen_dmabufbuffer_plane_count__(nint h);
+    public static nuint rune_gen_dmabufbuffer_plane_count(nint h) { var r = rune_gen_dmabufbuffer_plane_count__(h); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_gpuframe_from_dmabuf")] static extern nint rune_gen_gpuframe_from_dmabuf__(nint p_frame);
+    public static nint rune_gen_gpuframe_from_dmabuf(nint p_frame) { var r = rune_gen_gpuframe_from_dmabuf__(p_frame); Interop.Rethrow(); return r; }
     [DllImport(Lib, EntryPoint = "rune_gen_nativesurface_push_dmabuf")] static extern Utf8Ref rune_gen_nativesurface_push_dmabuf__(nint h, nint p_frame, ulong p_frame_id);
     public static Utf8Ref rune_gen_nativesurface_push_dmabuf(nint h, nint p_frame, ulong p_frame_id) { var r = rune_gen_nativesurface_push_dmabuf__(h, p_frame, p_frame_id); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_nativesurface_push_dmabuf_oriented")] static extern Utf8Ref rune_gen_nativesurface_push_dmabuf_oriented__(nint h, nint p_frame, ulong p_frame_id, nint p_orient);
+    public static Utf8Ref rune_gen_nativesurface_push_dmabuf_oriented(nint h, nint p_frame, ulong p_frame_id, nint p_orient) { var r = rune_gen_nativesurface_push_dmabuf_oriented__(h, p_frame, p_frame_id, p_orient); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_rune__native_surface__linux__import_formats")] static extern Utf8Ref rune_gen_rune__native_surface__linux__import_formats__();
+    public static Utf8Ref rune_gen_rune__native_surface__linux__import_formats() { var r = rune_gen_rune__native_surface__linux__import_formats__(); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_rune__native_surface__linux__import_formats_for_device")] static extern Utf8Ref rune_gen_rune__native_surface__linux__import_formats_for_device__(nint p_device);
+    public static Utf8Ref rune_gen_rune__native_surface__linux__import_formats_for_device(nint p_device) { var r = rune_gen_rune__native_surface__linux__import_formats_for_device__(p_device); Interop.Rethrow(); return r; }
     [DllImport(Lib, EntryPoint = "rune_gen_rune__native_surface__linux__import_target")] static extern bool rune_gen_rune__native_surface__linux__import_target__(nint* o0);
     public static bool rune_gen_rune__native_surface__linux__import_target(nint* o0) { var r = rune_gen_rune__native_surface__linux__import_target__(o0); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_rune__wgpu__pick__compositor_device_from_dev_t")] static extern bool rune_gen_rune__wgpu__pick__compositor_device_from_dev_t__(ulong p_dev, nint* o0);
+    public static bool rune_gen_rune__wgpu__pick__compositor_device_from_dev_t(ulong p_dev, nint* o0) { var r = rune_gen_rune__wgpu__pick__compositor_device_from_dev_t__(p_dev, o0); Interop.Rethrow(); return r; }
     [DllImport(Lib, EntryPoint = "rune_gen_rune_ext__dmabuf_on_read")] static extern nint rune_gen_rune_ext__dmabuf_on_read__(nint p_frame, nint p_f);
     public static nint rune_gen_rune_ext__dmabuf_on_read(nint p_frame, nint p_f) { var r = rune_gen_rune_ext__dmabuf_on_read__(p_frame, p_f); Interop.Rethrow(); return r; }
     [DllImport(Lib, EntryPoint = "rune_gen_rune_ext__dmabuf_plane_from_fd")] static extern nint rune_gen_rune_ext__dmabuf_plane_from_fd__(int p_fd, uint p_offset, uint p_stride, ulong p_modifier);
     public static nint rune_gen_rune_ext__dmabuf_plane_from_fd(int p_fd, uint p_offset, uint p_stride, ulong p_modifier) { var r = rune_gen_rune_ext__dmabuf_plane_from_fd__(p_fd, p_offset, p_stride, p_modifier); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_abgr16161616f")] static extern uint rune_gen_const_rune__native_surface__linux__drm_format_abgr16161616f__();
+    public static uint rune_gen_const_rune__native_surface__linux__drm_format_abgr16161616f() { var r = rune_gen_const_rune__native_surface__linux__drm_format_abgr16161616f__(); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_abgr2101010")] static extern uint rune_gen_const_rune__native_surface__linux__drm_format_abgr2101010__();
+    public static uint rune_gen_const_rune__native_surface__linux__drm_format_abgr2101010() { var r = rune_gen_const_rune__native_surface__linux__drm_format_abgr2101010__(); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_abgr8888")] static extern uint rune_gen_const_rune__native_surface__linux__drm_format_abgr8888__();
+    public static uint rune_gen_const_rune__native_surface__linux__drm_format_abgr8888() { var r = rune_gen_const_rune__native_surface__linux__drm_format_abgr8888__(); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_argb2101010")] static extern uint rune_gen_const_rune__native_surface__linux__drm_format_argb2101010__();
+    public static uint rune_gen_const_rune__native_surface__linux__drm_format_argb2101010() { var r = rune_gen_const_rune__native_surface__linux__drm_format_argb2101010__(); Interop.Rethrow(); return r; }
     [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_argb8888")] static extern uint rune_gen_const_rune__native_surface__linux__drm_format_argb8888__();
     public static uint rune_gen_const_rune__native_surface__linux__drm_format_argb8888() { var r = rune_gen_const_rune__native_surface__linux__drm_format_argb8888__(); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_mod_invalid")] static extern ulong rune_gen_const_rune__native_surface__linux__drm_format_mod_invalid__();
+    public static ulong rune_gen_const_rune__native_surface__linux__drm_format_mod_invalid() { var r = rune_gen_const_rune__native_surface__linux__drm_format_mod_invalid__(); Interop.Rethrow(); return r; }
     [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_mod_linear")] static extern ulong rune_gen_const_rune__native_surface__linux__drm_format_mod_linear__();
     public static ulong rune_gen_const_rune__native_surface__linux__drm_format_mod_linear() { var r = rune_gen_const_rune__native_surface__linux__drm_format_mod_linear__(); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_nv12")] static extern uint rune_gen_const_rune__native_surface__linux__drm_format_nv12__();
+    public static uint rune_gen_const_rune__native_surface__linux__drm_format_nv12() { var r = rune_gen_const_rune__native_surface__linux__drm_format_nv12__(); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_p010")] static extern uint rune_gen_const_rune__native_surface__linux__drm_format_p010__();
+    public static uint rune_gen_const_rune__native_surface__linux__drm_format_p010() { var r = rune_gen_const_rune__native_surface__linux__drm_format_p010__(); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_xbgr16161616f")] static extern uint rune_gen_const_rune__native_surface__linux__drm_format_xbgr16161616f__();
+    public static uint rune_gen_const_rune__native_surface__linux__drm_format_xbgr16161616f() { var r = rune_gen_const_rune__native_surface__linux__drm_format_xbgr16161616f__(); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_xbgr2101010")] static extern uint rune_gen_const_rune__native_surface__linux__drm_format_xbgr2101010__();
+    public static uint rune_gen_const_rune__native_surface__linux__drm_format_xbgr2101010() { var r = rune_gen_const_rune__native_surface__linux__drm_format_xbgr2101010__(); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_xbgr8888")] static extern uint rune_gen_const_rune__native_surface__linux__drm_format_xbgr8888__();
+    public static uint rune_gen_const_rune__native_surface__linux__drm_format_xbgr8888() { var r = rune_gen_const_rune__native_surface__linux__drm_format_xbgr8888__(); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_xrgb2101010")] static extern uint rune_gen_const_rune__native_surface__linux__drm_format_xrgb2101010__();
+    public static uint rune_gen_const_rune__native_surface__linux__drm_format_xrgb2101010() { var r = rune_gen_const_rune__native_surface__linux__drm_format_xrgb2101010__(); Interop.Rethrow(); return r; }
+    [DllImport(Lib, EntryPoint = "rune_gen_const_rune__native_surface__linux__drm_format_xrgb8888")] static extern uint rune_gen_const_rune__native_surface__linux__drm_format_xrgb8888__();
+    public static uint rune_gen_const_rune__native_surface__linux__drm_format_xrgb8888() { var r = rune_gen_const_rune__native_surface__linux__drm_format_xrgb8888__(); Interop.Rethrow(); return r; }
     [DllImport(Lib, EntryPoint = "rune_gen_arcdmabufbuffer_free")] static extern void rune_gen_arcdmabufbuffer_free__(nint h);
     public static void rune_gen_arcdmabufbuffer_free(nint h) { rune_gen_arcdmabufbuffer_free__(h); Interop.Rethrow(); }
     [DllImport(Lib, EntryPoint = "rune_gen_arcdmabufbuffer_get")] static extern nint rune_gen_arcdmabufbuffer_get__(nint h);

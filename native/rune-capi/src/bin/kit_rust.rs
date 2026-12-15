@@ -18,7 +18,7 @@ fn view(s: &State, cx: &mut Cx<State>) -> El {
     let line = canvas(Shape::new().line([0.0, 0.0], [60.0, 24.0], 2.0, LineCap::Round, t.text)).key("line").size(60.0, 24.0);
 
     let inc = Button::new("Add").variant(ButtonVariant::Contrast).on_press(|s: &mut State| s.count += 1).build(&k).key("inc");
-    let ten = Button::new("Add ten").on_press_tx(|s: &mut State, tx| {
+    let ten = Button::new("Add ten").on_press(|s: &mut State, tx: &mut rune::Tx| {
         s.count += 10;
         tx.set_title("Ten more");
     }).build(&k).key("ten");

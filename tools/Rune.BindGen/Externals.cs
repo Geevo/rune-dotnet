@@ -85,7 +85,9 @@ sealed partial class Generator
             {
                 if (_skipped.RemoveAll(s => s.Api == api) == 0)
                 {
-                    throw new InvalidOperationException($"{path} covers {api}, which isn't skipped");
+                    // The API binds on its own now, so the adapter is a second way to the same call.
+                    _bound++;
+                    continue;
                 }
                 _bound++;
                 covered.Add((api, name));

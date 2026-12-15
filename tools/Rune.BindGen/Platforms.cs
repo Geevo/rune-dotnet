@@ -25,11 +25,20 @@ static partial class Platforms
 
     static HashSet<string> Symbols(string rust) => [.. RustSymbol().Matches(rust).Select(m => m.Groups[1].Value)];
 
-    public static string GateRust(string rust, IReadOnlySet<string> only, string os) => string.Join('\n', rust.Split('\n').Select(line =>
-        RustSymbol().Match(line) is { Success: true } m && only.Contains(m.Groups[1].Value) ? RustGate(os) + line : line));
+    [GeneratedRegex(@"^(#\[allow\(unreachable_patterns\)\] )?fn (to|from)_\w+\(")] private static partial Regex EnumHelper();
+
+    /// <summary>The conversion functions of an enum one platform lacks go with its exports: the type isn't there to name.</summary>
+    static string? HelperKey(string line) => EnumHelper().Match(line) is { Success: true } m ? m.Value : null;
+
+    public static string GateRust(string rust, IReadOnlySet<string> only, string os, string otherRust)
+    {
+        var others = otherRust.Split('\n').Select(HelperKey).Where(k => k is not null).ToHashSet();
+        return string.Join('\n', rust.Split('\n').Select(line =>
+            RustSymbol().Match(line) is { Success: true } m && only.Contains(m.Groups[1].Value) || HelperKey(line) is { } k && !others.Contains(k) ? RustGate(os) + line : line));
+    }
 
     /// <summary>The exports only the Linux build has, to follow the macOS ones.</summary>
-    public static string LinuxRust(string linuxRust, IReadOnlySet<string> linuxOnly)
+    public static string LinuxRust(string linuxRust, IReadOnlySet<string> linuxOnly, string macRust)
     {
         // A callback shape's slot is a static beside its export, so it comes along with it.
         var slots = linuxOnly.Select(x => Regex.Match(x, @"^rune_gen_cb_(\d+)$")).Where(m => m.Success).Select(m => $"static CB_{m.Groups[1].Value}:").ToList();

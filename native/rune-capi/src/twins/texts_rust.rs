@@ -118,8 +118,8 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
     let actions = row().key("actions").gap(8.0)
         .child(Button::new("Undo").on_press(|s: &mut State| s.notes.undo()).build(&k).key("undo"))
         .child(Button::new("Set").on_press(|s: &mut State| s.name.text = "Ünï 🌍".into()).build(&k).key("set"))
-        .child(Button::new("All").on_press_tx(|_: &mut State, tx: &mut Tx| tx.select_all_text("name")).build(&k).key("all"))
-        .child(Button::new("Blur").on_press_tx(|_: &mut State, tx: &mut Tx| tx.blur()).build(&k).key("blur"));
+        .child(Button::new("All").on_press(|_: &mut State, tx: &mut Tx| tx.select_all_text("name")).build(&k).key("all"))
+        .child(Button::new("Blur").on_press(|_: &mut State, tx: &mut Tx| tx.blur()).build(&k).key("blur"));
     let line = rich("héllo wörld, plain", vec![Span::new(0, 6).bold(), Span::new(7, 13).italic()])
         .key("rich").font(type_::BODY).color(t.text);
     let mut log = col().key("log").gap(2.0);

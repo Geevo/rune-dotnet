@@ -220,7 +220,7 @@ Call macOS-only APIs behind `OperatingSystem.IsMacOS()`. Without that check you 
 dotnet run -c Release --project tools/Rune.BindGen
 ```
 
-This rewrites `native/rune-capi/src/generated.rs`, `src/Rune/Generated.cs` and `native/rune-capi/COVERAGE.md`. It exits non-zero if any public API goes unbound and lists each one, but still writes its output, so COVERAGE.md shows the same list. To skip an item on purpose, add it to [`deny.txt`](tools/Rune.BindGen/deny.txt).
+This rewrites `native/rune-capi/src/generated.rs`, `src/Rune/Generated.cs` and `native/rune-capi/COVERAGE.md`. It exits non-zero if any public API goes unbound and lists each one, but still writes its output, so COVERAGE.md shows the same list. To leave an item out, add it to [`deny.txt`](tools/Rune.BindGen/deny.txt): by name, by prefix, or by the reason it was skipped. COVERAGE.md lists every such item and why, split into what can never cross a C ABI and the shapes the generator doesn't carry yet.
 
 Generation needs the Linux and macOS targets for both your default toolchain and the one Rune pins in `rune/rust-toolchain.toml`. Run this once in the repository root and once inside `rune/`, where rustup picks up Rune's toolchain by itself:
 

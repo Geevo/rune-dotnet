@@ -205,7 +205,7 @@ float IconWidth(Icon icon)
         {
             state.Width = width;
         }
-        return Row().Child(Ui.Icon(icon, 10f).Key("i"));
+        return Row().Child(Ui.Icon(Ext.IconSourceStatic(icon), 10f).Key("i"));
     }, (320f, 200f), Env.New(true, 1f));
     icons.Frame(0.016);
     icons.Frame(0.016);

@@ -165,7 +165,8 @@ sealed partial class Generator
                 {
                     throw new Skip("field shape");
                 }
-                _rs.AppendLine($"#[unsafe(no_mangle)] pub unsafe extern \"C\" fn {set}(h: *mut c_void, {string.Join(", ", ffi.Select(x => $"{x.Name}: {x.Rust}"))}) {{ {(ty is Wire ? WireLet("v") : "")}{field} = {RustArg(ty, "v")}; }}");
+                var setLine = $"#[unsafe(no_mangle)] pub unsafe extern \"C\" fn {set}(h: *mut c_void, {string.Join(", ", ffi.Select(x => $"{x.Name}: {x.Rust}"))}) {{ {(ty is Wire ? WireLet("v") : "")}{field} = {RustArg(ty, "v")}; }}";
+                _rs.AppendLine(setLine);
                 _native.AppendLine($"    [DllImport(Lib)] public static extern void {set}(nint h, {string.Join(", ", ffi.Select(x => $"{x.Cs} {x.Name}"))});");
                 var pre = new System.Text.StringBuilder();
                 var fixes = new List<string>();
@@ -193,6 +194,12 @@ sealed partial class Generator
 
     void EmitVariants(TypeInfo t, JsonElement en)
     {
+        // Each OS compiles only its own variant (`PixelBuffer`, `Dmabuf`, `SharedTexture`), so one enum has no single set of cases.
+        if (t.Short == "GpuFrameHandle")
+        {
+            _skipped.Add(("GpuFrameHandle::variants", "platform-specific variants"));
+            return;
+        }
         foreach (var v in en.GetProperty("variants").EnumerateArray())
         {
             if (t.Doc.Item(v.GetInt32()) is not { } item)
@@ -219,6 +226,10 @@ sealed partial class Generator
                         var fi = t.Doc.Item(id.GetInt32())!.Value;
                         fields.Add((fi.GetProperty("name").GetString()!, fi.GetProperty("inner").GetProperty("struct_field")));
                     }
+                }
+                if (named && item.TryGetProperty("attrs", out var vattrs) && vattrs.ToString().Contains("non_exhaustive"))
+                {
+                    throw new Skip("non-exhaustive variant");
                 }
                 var ps = fields.Select((f, i) => new Param(named ? f.Name : $"item{i}", Map(t.Doc, f.Ty, new Ctx(null, t)))).ToList();
                 if (ps.Any(p => p.Ty is Seq { Mode: SeqMode.Slice } or Handle))
@@ -257,6 +268,10 @@ sealed partial class Generator
     /// <summary>Lets C# tell which variant a data enum holds and read its fields. Objects read this way are borrowed.</summary>
     void EmitInspection(TypeInfo t, JsonElement en)
     {
+        if (t.Short == "GpuFrameHandle")
+        {
+            return;
+        }
         var arms = new List<string>();
         var cases = new List<string>();
         foreach (var v in en.GetProperty("variants").EnumerateArray())
@@ -313,6 +328,10 @@ sealed partial class Generator
     void EmitVariantField(TypeInfo t, string variant, string field, JsonElement type, bool named, int index, int count)
     {
         var ty = Map(t.Doc, type, new Ctx(null, t));
+        if (ty.CsType == "void")
+        {
+            throw new Skip("primitive ()");
+        }
         var suffix = count == 1 ? "" : "_" + Names.Ident(field);
         var sym = $"rune_gen_{t.Sym}_variant_{Names.Ident(variant)}{suffix}";
         var pattern = named

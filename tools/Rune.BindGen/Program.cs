@@ -33,7 +33,7 @@ static string Section(string os, string[] symbols) => $"\n## {os} only\n\n{symbo
     + string.Concat(symbols.Select(s => $"- `{s}`\n"));
 var report = mac.Report.ReplaceLineEndings("\n") + Section("macOS", macOnly) + Section("Linux", linuxOnly);
 Write("native/rune-capi/src/generated.rs", "src/Rune/Generated.cs", "native/rune-capi/COVERAGE.md",
-    Platforms.GateRust(mac.Rust.ReplaceLineEndings("\n"), macGate, "macos") + Platforms.LinuxRust(linux.Rust.ReplaceLineEndings("\n"), linuxGate),
+    Platforms.GateRust(mac.Rust.ReplaceLineEndings("\n"), macGate, "macos", linux.Rust.ReplaceLineEndings("\n")) + Platforms.LinuxRust(linux.Rust.ReplaceLineEndings("\n"), linuxGate, mac.Rust.ReplaceLineEndings("\n")),
     Platforms.GateCSharp(mac.CSharp.ReplaceLineEndings("\n"), macGate, "macos"), report);
 File.WriteAllText("src/Rune/Generated.Linux.cs", Guards.CSharp(Platforms.LinuxCSharp(linux.CSharp.ReplaceLineEndings("\n"), mac.CSharp.ReplaceLineEndings("\n"), linuxGate)));
 Console.WriteLine($"{mac.Summary}, {macOnly.Length} symbols macOS only; Linux {linux.Summary}, {linuxOnly.Length} symbols Linux only; {mac.Shapes.Keys.Union(linux.Shapes.Keys).Count()} closure shapes in all");
@@ -66,11 +66,11 @@ static void Write(string rustPath, string csPath, string reportPath, string rust
 static string[] Rustdoc(string target)
 {
     var doc = $"target/doc-json/{target}/doc";
-    Cargo("rune", "target/doc-json", target, "-p", "rune", "-p", "rune-kit", "-p", "rune-motion", "-p", "rune-notify",
-        "-p", "rune-core", "-p", "rune-edit", "-p", "rune-gpu", "-p", "rune-image", "-p", "rune-media", "-p", "rune-spell", "-p", "rune-text");
+    string[] crates = ["rune", "rune-motion", "rune-kit", "rune-notify", "rune-core", "rune-edit", "rune-gpu", "rune-image", "rune-media", "rune-spell", "rune-text", "rune-kit-core", "rune-transfer", "rune-render", "rune-present", "rune-paint", "rune-window", "rune-staging", "rune-taffy", "rune-a11y", "rune-headless"];
+    Cargo("rune", "target/doc-json", target, crates.SelectMany(c => new[] { "-p", c }).ToArray());
     Cargo("native/rune-ext", "target/doc-json-ext", target, "-p", "rune-ext");
     File.Copy($"target/doc-json-ext/{target}/doc/rune_ext.json", $"{doc}/rune_ext.json", overwrite: true);
-    return [$"{doc}/rune.json", $"{doc}/rune_motion.json", $"{doc}/rune_kit.json", $"{doc}/rune_notify.json", $"{doc}/rune_core.json", $"{doc}/rune_edit.json", $"{doc}/rune_gpu.json", $"{doc}/rune_image.json", $"{doc}/rune_media.json", $"{doc}/rune_spell.json", $"{doc}/rune_text.json", $"{doc}/rune_ext.json"];
+    return crates.Select(c => $"{doc}/{c.Replace('-', '_')}.json").Append($"{doc}/rune_ext.json").ToArray();
 }
 
 static string RepositoryRoot()

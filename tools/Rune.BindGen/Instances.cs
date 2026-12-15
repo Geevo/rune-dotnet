@@ -6,12 +6,18 @@ namespace Rune.BindGen;
 /// containers hold a managed object, and animatable types get one instantiation per value type.</summary>
 sealed partial class Generator
 {
-    const string HostKey = "Host", ManagedKey = "Managed", FileNodeKey = "rune_kit::tree::file_tree::FileNode";
+    const string HostKey = "Host", ManagedKey = "Managed", FileNodeKey = "rune_kit_core::tree::file_tree::FileNode";
     // Unbounded in Rust, but their methods need `Animatable`.
     static readonly HashSet<string> AnimatableContainers = ["Prop", "Keyframes", "Keyframe", "Release"];
     // Unbounded in Rust, but `LineSelection::step` needs `LinePoint`: a code view's line or a diff's.
     static readonly HashSet<string> LinePointContainers = ["Lines", "LineSelection", "LineEvent", "LineEffect"];
-    static readonly HashSet<(string, string)> OpaqueParams = [("TreeModel", "T"), ("FileNode", "D"), ("Latest", "T"), ("Tree", "T"), ("Effects", "E"), ("EffectsIter", "E"), ("ToastStack", "O"), ("ToastEntry", "O"), ("ToastEvent", "O"), ("Tracked", "T"), ("Queue", "T"), ("Derived", "T"), ("Grip", "T")];
+    static readonly HashSet<(string, string)> OpaqueParams = [("TreeModel", "T"), ("FileNode", "D"), ("Latest", "T"), ("Tree", "T"), ("Effects", "E"), ("EffectsIter", "E"), ("ToastStack", "O"), ("ToastEntry", "O"), ("ToastEvent", "O"), ("Tracked", "T"), ("Queue", "T"), ("Selector", "T"), ("Grip", "T")];
+
+    // Generic types whose every parameter is data C# holds as an object: ids, payloads, values.
+    static readonly HashSet<string> OpaqueTypes = ["NavigationStackState", "NavigationStack", "NavigationEvent", "NavigationEffect", "NavigationPhase",
+        "DockLayout", "DockNode", "DockOutcome", "DockDropTarget", "SwipeState", "SwipeEvent", "SwipeEffect", "SwipePhase",
+        "LazySlot", "LazyState", "LazyError", "LazyCompleter", "Reply", "PadEntryOutcome", "TextRangePropertyValue",
+        "WheelOption", "WheelPicker", "WheelPickerState", "VirtualSelectionQuery", "Provided"];
 
     static readonly System.Text.RegularExpressions.Regex ContainerArg = new(@"""path"":\s*""[^""]*\b(Prop|Keyframes|Keyframe|Release)""");
 
@@ -41,6 +47,64 @@ sealed partial class Generator
             }
         }
     }
+
+    /// <summary>The concrete arguments Rune's own API names for each generic type (`Grip<ColumnResizeDrag>`, `Track<f32>`), by canonical path.</summary>
+    readonly Dictionary<string, List<List<string>>> _uses = [];
+
+    void CollectUses(Doc doc, JsonElement node)
+    {
+        switch (node.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (var prop in node.EnumerateObject())
+                {
+                    if (prop.Name == "resolved_path" && prop.Value.ValueKind == JsonValueKind.Object)
+                    {
+                        NoteUse(doc, prop.Value);
+                    }
+                    CollectUses(doc, prop.Value);
+                }
+                break;
+            case JsonValueKind.Array:
+                foreach (var e in node.EnumerateArray())
+                {
+                    CollectUses(doc, e);
+                }
+                break;
+        }
+    }
+
+    void NoteUse(Doc doc, JsonElement rp)
+    {
+        if (!rp.TryGetProperty("id", out var idEl) || TypeArgs(rp).ToList() is not { Count: > 0 } args)
+        {
+            return;
+        }
+        var canon = doc.Canon(idEl.GetInt32());
+        if (canon is null || !_types.ContainsKey(canon))
+        {
+            return;
+        }
+        var keys = new List<string>();
+        foreach (var a in args)
+        {
+            if (ArgKey(doc, a, new Ctx(null, null)) is not { } key || key != HostKey && key != ManagedKey && !key.StartsWith('[') && !(_types.TryGetValue(key, out var kt) && !IsGeneric(kt)) && !IsPrimitiveKey(key))
+            {
+                return;
+            }
+            keys.Add(key);
+        }
+        if (!_uses.TryGetValue(canon, out var list))
+        {
+            _uses[canon] = list = [];
+        }
+        if (!list.Any(k => k.SequenceEqual(keys)))
+        {
+            list.Add(keys);
+        }
+    }
+
+    static bool IsPrimitiveKey(string key) => key is "()" or "f32" or "f64" or "bool" or "u8" or "u16" or "u32" or "u64" or "usize" or "i8" or "i16" or "i32" or "i64" or "isize" or "char";
 
     void FindImplementers()
     {
@@ -95,7 +159,7 @@ sealed partial class Generator
         {
             return [ManagedKey, FileNodeKey];
         }
-        if (OpaqueParams.Contains((t.Short, name)))
+        if (OpaqueTypes.Contains(t.Short) || OpaqueParams.Contains((t.Short, name)))
         {
             return [ManagedKey];
         }
@@ -115,15 +179,22 @@ sealed partial class Generator
         _ => _types.TryGetValue(key, out var t) ? t.RustPath : key,
     };
 
+    /// <summary>Generic over an identifier or a trait the host state can't satisfy (`Id: Hash + Eq`, `K: Ord`), so no instance compiles.</summary>
+    static readonly HashSet<string> NoInstance = ["Dock", "SwipeRow", "SyntaxSessionPool", "HtmlOptions"];
+
     void Instantiate()
     {
+        foreach (var d in docs)
+        {
+            CollectUses(d, d.Index);
+        }
         FindImplementers();
         foreach (var t in _types.Values.ToList())
         {
             var inner = t.Item.GetProperty("inner");
             var generics = (inner.TryGetProperty("struct", out var s) ? s : inner.GetProperty("enum")).GetProperty("generics");
             var all = generics.GetProperty("params").EnumerateArray().ToList();
-            if (all.Count == 0)
+            if (all.Count == 0 || NoInstance.Contains(t.Short))
             {
                 continue;
             }
@@ -133,16 +204,22 @@ sealed partial class Generator
             }
             var ps = TypeParams(generics).ToList();
             var choices = ps.Select(p => Candidates(t, generics, p)).ToList();
-            if (choices.Any(c => c is null))
+            var uses = _uses.GetValueOrDefault(t.Canon)?.Where(u => u.Count == ps.Count).ToList() ?? [];
+            if (choices.Any(c => c is null) && uses.Count == 0)
             {
                 continue;
             }
 
-            var combos = new List<List<string>> { new() };
-            foreach (var c in choices)
+            var combos = new List<List<string>>();
+            if (choices.All(c => c is not null) && !(uses.Count > 0 && choices.All(c => c is [HostKey])))
             {
-                combos = [.. combos.SelectMany(prefix => c!.Select(k => prefix.Append(k).ToList()))];
+                combos.Add([]);
+                foreach (var c in choices)
+                {
+                    combos = [.. combos.SelectMany(prefix => c!.Select(k => prefix.Append(k).ToList()))];
+                }
             }
+            combos.AddRange(uses.Where(u => !combos.Any(c => c.SequenceEqual(u))));
             var list = _instances[t.Canon] = [];
             _types.Remove(t.Canon);
             foreach (var combo in combos)
@@ -157,7 +234,7 @@ sealed partial class Generator
     }
 
     /// <summary>The instantiation key `name` stands for here, if any.</summary>
-    static string KeyName(string key) => key.StartsWith('[') ? "F32x" + key[^2] : Names.Pascal(key.Split("::")[^1]);
+    static string KeyName(string key) => key == "()" ? "Unit" : key.StartsWith('[') ? "F32x" + key[^2] : Names.Pascal(key.Split("::")[^1]);
 
     string? KeyOf(Ctx ctx, string name)
     {
@@ -187,6 +264,10 @@ sealed partial class Generator
         if (arg.TryGetProperty("primitive", out var p))
         {
             return p.GetString();
+        }
+        if (arg.TryGetProperty("tuple", out var unit) && unit.GetArrayLength() == 0)
+        {
+            return "()";
         }
         if (arg.TryGetProperty("array", out var ar) && ar.GetProperty("type").TryGetProperty("primitive", out var item))
         {
@@ -236,6 +317,7 @@ sealed partial class Generator
 
     Ty TyOf(string key, bool isRef, bool mutable, bool inClosure) => key switch
     {
+        HostKey when isRef && mutable && !inClosure => throw new Skip("&mut state outside a closure"),
         HostKey => inClosure && isRef ? new State(mutable) : new HostVal(isRef),
         ManagedKey => new Managed(isRef),
         FileNodeKey => isRef ? RefOf(_instances[FileNodeKey][0], mutable, inClosure) : FromType(_instances[FileNodeKey][0], inClosure),

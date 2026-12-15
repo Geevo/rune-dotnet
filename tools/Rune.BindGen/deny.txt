@@ -1,0 +1,44 @@
+# What the bindings leave out on purpose. One entry per line:
+#   Type::member         exactly that API, as COVERAGE.md names it
+#   prefix*              every API that starts with it
+#   reason:text          every skip whose reason is, or starts with, text
+# Generation does not fail on these, and COVERAGE.md lists them under "Left out by design".
+
+# A C# call can't promise what an unsafe function asks of its caller, and a Rust future has no C# form.
+reason:unsafe fn
+reason:async fn
+# The caller picks the type (`keymap.bind_action::<A>()`), which a C# method can't.
+reason:type parameter
+# A unit type argument carries nothing for C# to hold.
+reason:primitive ()
+
+# Not yet bound: shapes the generator can't carry across the C ABI today. Each is listed in COVERAGE.md, with its reason,
+# so a shape that later gains support shows up there as bound instead of being forgotten.
+# A foreign type this binding has no wrapper for (wgpu, Metal, DX12 and OS handles, std collections and locks).
+reason:type
+reason:generic type
+reason:trait bound
+reason:dyn trait
+reason:composite shape
+reason:no usable bound
+reason:method on a generic type
+reason:&mut self on a value
+reason:&mut value
+reason:variant field shape
+reason:mutable slice
+reason:mutable string
+reason:optional fn pointer
+reason:Option of Option
+reason:reference to composite
+reason:return shape
+reason:array length
+reason:tuple of fn pointers
+reason:closure return shape
+reason:primitive
+reason:borrowed element
+reason:non-exhaustive variant
+reason:&mut state outside a closure
+reason:erased state access
+# Its key closure returns `Cow<'a, str>` borrowed from the state argument, and a closure built apart from the call can't promise that.
+El::virtual_grid_sections
+reason:platform-specific variants

@@ -92,7 +92,7 @@ static class Shell
     static PaletteSeed Seed(string background, string foreground, string accent) =>
         new(Hex(background), Hex(foreground), Hex(accent));
 
-    static Color Hex(string hex) => ColorModule.Hex(hex) ?? Color.Black;
+    static Color Hex(string hex) => Ui.Hex(hex) ?? Color.Black;
 
     public static El View(Gallery gallery, Cx context)
     {

@@ -217,7 +217,7 @@ fn segmented(p: Paint, current: Appearance) -> El {
                 .center()
                 .radius(radius::SM)
                 .hover(if selected { Color::TRANSPARENT } else { p.t.hover })
-                .on_press_tx(move |s: &mut Settings, tx| {
+                .on_press(move |s: &mut Settings, tx: &mut rune::Tx| {
                     s.appearance = a;
                     tx.color_motion(motion::CALM);
                 })

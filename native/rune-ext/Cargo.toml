@@ -9,7 +9,7 @@ description = "Concrete signatures for the parts of Rune's API a C ABI can't exp
 name = "rune_ext"
 
 [dependencies]
-rune = { path = "../../rune/crates/rune", default-features = false }
+rune = { path = "../../rune/crates/rune", default-features = false, features = ["devtools", "media", "cpu-boot"] }
 rune-motion = { path = "../../rune/crates/rune-motion" }
 rune-kit = { path = "../../rune/crates/rune-kit" }
 rune-highlights = { path = "../../rune/crates/rune-highlights" }
@@ -21,12 +21,7 @@ image = { version = "0.25", default-features = false }
 # Rune's vendored crates, as its own workspace patches them: a dependency's [patch] doesn't reach
 # the workspace that depends on it, and Rune calls functions only the vendored copies have.
 [patch.crates-io]
+wgpu = { path = "../../rune/vendor/wgpu" }
 wgpu-hal = { path = "../../rune/vendor/wgpu-hal" }
-winit = { path = "../../rune/vendor/winit" }
 parley_engine = { path = "../../rune/vendor/parley_engine" }
-accesskit_windows = { path = "../../rune/vendor/accesskit_windows" }
-accesskit_macos = { path = "../../rune/vendor/accesskit_macos" }
-sctk-adwaita = { path = "../../rune/vendor/sctk-adwaita" }
 naga = { path = "../../rune/vendor/naga" }
-accesskit_atspi_common = { path = "../../rune/vendor/accesskit_atspi_common" }
-accesskit_unix = { path = "../../rune/vendor/accesskit_unix" }

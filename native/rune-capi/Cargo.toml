@@ -72,22 +72,17 @@ zeroize = { version = "1.8", default-features = false, features = ["alloc"] }
 # `--no-default-features` drops accessibility, D-Bus services, SVG, Ogg audio and the tooling to save size.
 [features]
 default = ["full"]
-full = ["rune/accessibility", "rune/dbus", "rune/embedded-fonts", "rune/metal-backend", "rune/ogg-audio", "rune/svg", "rune/keys-overlay"]
+full = ["rune/default", "rune/keys-overlay"]
 
 [workspace]
 
 # Rune's vendored crates, as its own workspace patches them: a dependency's [patch] doesn't reach
 # the workspace that depends on it, and Rune calls functions only the vendored copies have.
 [patch.crates-io]
+wgpu = { path = "../../rune/vendor/wgpu" }
 wgpu-hal = { path = "../../rune/vendor/wgpu-hal" }
-winit = { path = "../../rune/vendor/winit" }
 parley_engine = { path = "../../rune/vendor/parley_engine" }
-accesskit_windows = { path = "../../rune/vendor/accesskit_windows" }
-accesskit_macos = { path = "../../rune/vendor/accesskit_macos" }
-sctk-adwaita = { path = "../../rune/vendor/sctk-adwaita" }
 naga = { path = "../../rune/vendor/naga" }
-accesskit_atspi_common = { path = "../../rune/vendor/accesskit_atspi_common" }
-accesskit_unix = { path = "../../rune/vendor/accesskit_unix" }
 
 # panic stays "unwind": Rune catches panics internally (image decode, the present worker).
 [profile.release]

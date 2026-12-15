@@ -13,7 +13,7 @@ use rune::motion_gate::{Allow, AllowRow, Cell, Job, Recording};
 use rune::prefs::{Prefs, PrefsError};
 use rune::render::cpu_boot::{Scene, Target};
 use rune::render::{EffectPhase, EffectSite, Renderer};
-use rune::{App, AppSpec, ConfiguredOverlay, Cx, El, FileDialogError, FileDialogOptions, FileDialogs, KeyEvent, NativeSurface, OverlaySpec, Runtime, ShortcutError, Tx, Waker};
+use rune::{App, AppSpec, Cx, El, FileDialogError, FileDialogOptions, FileDialogs, KeyEvent, NativeSurface, OverlaySpec, Runtime, ShortcutError, Tx, Waker};
 use rune_kit::shell::RowStatus;
 use rune_kit::{FileNode, FileTree, Kit, Palette, ShortcutRecorder, TreeItem, TreeModel, TreeRow};
 
@@ -37,6 +37,12 @@ pub fn set_equals(equals: extern "C" fn(usize, usize) -> bool) {
 pub struct ManagedFn(Arc<Delegate>);
 
 struct Delegate(usize);
+
+impl std::fmt::Debug for ManagedFn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ManagedFn")
+    }
+}
 
 impl ManagedFn {
     pub fn new(id: usize) -> Self {
@@ -89,12 +95,12 @@ pub fn runtime_clear_poll<S: 'static>(rt: &mut Runtime<S>) { rt.poll = None; }
 /// covers: Runtime.on_key
 pub fn runtime_set_on_key<S: 'static>(rt: &mut Runtime<S>, f: fn(&mut S, &KeyEvent, &mut Tx) -> bool) { rt.on_key = Some(f); }
 pub fn runtime_clear_on_key<S: 'static>(rt: &mut Runtime<S>) { rt.on_key = None; }
-/// covers: ConfiguredOverlay.on_key
-pub fn overlay_set_on_key<S: 'static>(o: &mut ConfiguredOverlay<S>, f: fn(&mut S, &KeyEvent, &mut Tx) -> bool) { o.on_key = Some(f); }
-pub fn overlay_clear_on_key<S: 'static>(o: &mut ConfiguredOverlay<S>) { o.on_key = None; }
-/// covers: ConfiguredOverlay.on_created
-pub fn overlay_set_on_created<S: 'static>(o: &mut ConfiguredOverlay<S>, f: impl FnMut(rune::OverlayCreated) + 'static) { o.on_created = Some(Box::new(f)); }
-pub fn overlay_clear_on_created<S: 'static>(o: &mut ConfiguredOverlay<S>) { o.on_created = None; }
+/// covers: OverlaySpec.on_key
+pub fn overlay_set_on_key<S: 'static>(o: &mut OverlaySpec<S>, f: fn(&mut S, &KeyEvent, &mut Tx) -> bool) { o.on_key = Some(f); }
+pub fn overlay_clear_on_key<S: 'static>(o: &mut OverlaySpec<S>) { o.on_key = None; }
+/// covers: OverlaySpec.on_created
+pub fn overlay_set_on_created<S: 'static>(o: &mut OverlaySpec<S>, f: impl FnMut(rune::OverlayCreated) + 'static) { o.on_created = Some(Box::new(f)); }
+pub fn overlay_clear_on_created<S: 'static>(o: &mut OverlaySpec<S>) { o.on_created = None; }
 /// covers: WindowSpec.on_created
 pub fn window_spec_set_on_created<S: 'static>(w: &mut rune::WindowSpec<S>, f: impl FnOnce(rune::WindowHandle) + 'static) { w.on_created = Some(Box::new(f)); }
 pub fn window_spec_clear_on_created<S: 'static>(w: &mut rune::WindowSpec<S>) { w.on_created = None; }
@@ -156,14 +162,14 @@ pub fn window_compositor<S: 'static>(
     spec.compositor(Closures { features, render, animating, summary, state: std::marker::PhantomData })
 }
 
-/// covers: ConfiguredOverlay::compositor
+/// covers: OverlaySpec::compositor
 pub fn overlay_compositor<S: 'static>(
-    overlay: ConfiguredOverlay<S>,
+    overlay: OverlaySpec<S>,
     features: impl Fn() -> wgpu::Features + 'static,
     render: impl FnMut(&mut Frame<'_, S>) + 'static,
     animating: impl Fn() -> bool + 'static,
     summary: impl FnMut(&wgpu::Device) -> Option<String> + 'static,
-) -> ConfiguredOverlay<S> {
+) -> OverlaySpec<S> {
     overlay.compositor(Closures { features, render, animating, summary, state: std::marker::PhantomData })
 }
 
@@ -489,6 +495,12 @@ pub fn cpu_boot_scene<S: 'static>(rt: &Runtime<S>, size: (u32, u32), clear: [f32
     Scene::new(&rt.instances, &rt.text.atlas, &rt.images, size, clear)
 }
 
+/// `Ui.Icon` and the other icon calls take an `IconSource`, which `Static` makes from one of the built-in icons.
+/// covers: IconSource::Static
+pub fn icon_source_static(icon: &'static rune::text::Icon) -> rune::text::IconSource {
+    rune::text::IconSource::Static(icon)
+}
+
 /// The bytes a CPU paint writes into, kept on the Rust side: C# has no `&mut [u8]` to lend a `Target`.
 pub struct CpuPixels(Vec<u8>);
 
@@ -733,7 +745,7 @@ pub fn el_virtual_items(
 /// Adds an overlay from any thread: `spec` and `state` run on the app's thread when it builds it.
 /// covers: AppHandle::overlay
 /// In C# the app's and the overlay's state are both managed objects, so one parameter stands for both.
-pub fn app_handle_overlay<S: 'static>(app: &rune::AppHandle<S>, spec: impl FnOnce() -> ConfiguredOverlay<S> + 'static, state: impl FnOnce() -> S + 'static) -> rune::OverlayHandle<S> {
+pub fn app_handle_overlay<S: 'static>(app: &rune::AppHandle<S>, spec: impl FnOnce() -> OverlaySpec<S> + 'static, state: impl FnOnce() -> S + 'static) -> rune::OverlayHandle<S> {
     let build = Anywhere((spec, state));
     app.overlay(move || {
         let (spec, state) = build.take();
@@ -927,10 +939,10 @@ pub fn time_field_range(field: rune_kit::TimeField, min: rune_kit::TimeValue, ma
 /// Sets the inclusive minimum and maximum date-times. covers: DateTimeField::range
 pub fn date_time_field_range(field: rune_kit::DateTimeField, min: rune_kit::DateTimeValue, max: rune_kit::DateTimeValue) -> rune_kit::DateTimeField { field.range(min..=max) }
 
-/// The cached value while its inputs hold, else what `compute` makes. covers: Derived::get
-pub fn derived_get(d: &rune::Derived<ManagedFn>, compute: impl FnOnce() -> ManagedFn) -> ManagedFn { (*d.get(compute)).clone() }
-/// As `derived_get`, also recomputing when `key` changes. covers: Derived::get_or_compute
-pub fn derived_get_or_compute(d: &rune::Derived<ManagedFn>, key: &str, compute: impl FnOnce() -> ManagedFn) -> ManagedFn { (*d.get_or_compute(key, compute)).clone() }
+/// The cached value while its inputs hold, else what `compute` makes. covers: Selector::get
+pub fn derived_get(d: &rune::Selector<ManagedFn>, compute: impl FnOnce() -> ManagedFn) -> ManagedFn { (*d.get(compute)).clone() }
+/// As `derived_get`, also recomputing when `key` changes. covers: Selector::get_or_compute
+pub fn derived_get_or_compute(d: &rune::Selector<ManagedFn>, key: &str, compute: impl FnOnce() -> ManagedFn) -> ManagedFn { (*d.get_or_compute(key, compute)).clone() }
 
 
 /// Runs `f` on the shared window keyed `key`, or returns null when none is open. covers: Runtime::with_window
