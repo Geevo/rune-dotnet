@@ -42,3 +42,18 @@ reason:erased state access
 # Its key closure returns `Cow<'a, str>` borrowed from the state argument, and a closure built apart from the call can't promise that.
 El::virtual_grid_sections
 reason:platform-specific variants
+# It returns a `std::process::Command`, which C# has no use for: `System.Diagnostics.Process` already starts programs without a console window.
+rune::process::command
+# Registration hooks for Rune's own host: they hold plain `fn` pointers, which C# can't make, and the C ABI wrapper registers them itself.
+NativeHostServices*
+# The caller picks the result type (`map_index::<U>`), which a C# method can't.
+PollType::map_index
+# Holds a raw `CAMetalLayer` pointer for a surface the C# side never creates; `LayerHost::attach` takes the layer.
+SurfaceTargetUnsafe::CoreAnimationLayer*
+# They take a GPU error, which only a GPU backend makes.
+ErrorHub::report
+ErrorHub::try_capture_or_dispatch
+# Generic over the sink it writes to; C# escapes a string with `JsonSerializer`.
+rune::rune_json::write_escaped_str
+# A writer over a `JsonSink` the caller supplies, a trait C# cannot implement; C# writes JSON with `Utf8JsonWriter`.
+JsonWriter*

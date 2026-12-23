@@ -23,7 +23,7 @@ void Check(string what, bool ok)
 // JSON and prefs
 var prefs = Prefs.Memory();
 Ext.PrefsSet(prefs, "size", Ext.JsonParse("{\"w\":640,\"tags\":[\"a\",\"b\"]}"));
-Check("prefs round trip", Ext.PrefsGet(prefs, "size") is { } got && Ext.JsonText(got) == "{\"tags\":[\"a\",\"b\"],\"w\":640}");
+Check("prefs round trip", Ext.PrefsGet(prefs, "size") is { } got && Ext.JsonText(got) == "{\"w\":640,\"tags\":[\"a\",\"b\"]}");
 Check("prefs missing key", Ext.PrefsGet(prefs, "nope") is null);
 try
 {
@@ -46,7 +46,7 @@ Check("io error", Ext.IoError("boom").ToString().Contains("boom"));
 
 // Lists and tuples
 var menu = Ext.PopupPicker(["a", "b"], ["Apple", "Banana"], "b");
-Check("popup picker", menu.Find("b") is { } banana && banana.Title() == "Banana" && banana.IsChecked() && menu.Find("a") is { } apple && !apple.IsChecked());
+Check("popup picker", menu.Find("b") is { } banana && banana.Title == "Banana" && banana.IsChecked() && menu.Find("a") is { } apple && !apple.IsChecked());
 var order = new List<nuint>();
 var steps = Ext.ChoreographyStagger(Choreography.New(), Cue.Now(), Stagger.New(0.1f), 3, (_, index) => order.Add(index));
 Check("stagger", steps.Length == 3 && order.SequenceEqual(new nuint[] { 0, 1, 2 }));
@@ -400,9 +400,9 @@ if (args.Contains("--compositor"))
 
     var drawn = AppSpec.New<State>("compositor", (320f, 200f), static () => new State(), (state, context) =>
         Col().WFull().HFull().Gap(4f)
-            .Child(Effect(42).Size(60f, 20f))
-            .Child(Effect(43).EffectBackdrop(true).Size(60f, 20f))
-            .Child(Col().Opacity(0.5f).Child(Effect(44).Size(60f, 20f)).Child(Effect(45).EffectBackdrop(true).Size(60f, 20f)))
+            .Child(Ui.Effect(42).Size(60f, 20f))
+            .Child(Ui.Effect(43).EffectBackdrop(true).Size(60f, 20f))
+            .Child(Col().Opacity(0.5f).Child(Ui.Effect(44).Size(60f, 20f)).Child(Ui.Effect(45).EffectBackdrop(true).Size(60f, 20f)))
             .Child(El().Size(64f, 32f).NativeSurface(surface, SurfaceFit.Fit)));
     var composed = Ext.AppCompositor(App.New(drawn), () =>
     {

@@ -59,8 +59,6 @@ rune-motion = { path = "../../rune/crates/rune-motion" }
 rune-kit = { path = "../../rune/crates/rune-kit" }
 rune-notify = { path = "../../rune/crates/rune-notify" }
 rune-ext = { path = "../rune-ext" }
-wgpu = { version = "~30.0.1", default-features = false }
-parley = { version = "0.12", default-features = false }
 serde_json = { version = "1", default-features = false, features = ["std"] }
 image = { version = "0.25", default-features = false }
 zeroize = { version = "1.8", default-features = false, features = ["alloc"] }
@@ -76,13 +74,6 @@ full = ["rune/default", "rune/keys-overlay"]
 
 [workspace]
 
-# Rune's vendored crates, as its own workspace patches them: a dependency's [patch] doesn't reach
-# the workspace that depends on it, and Rune calls functions only the vendored copies have.
-[patch.crates-io]
-wgpu = { path = "../../rune/vendor/wgpu" }
-wgpu-hal = { path = "../../rune/vendor/wgpu-hal" }
-parley_engine = { path = "../../rune/vendor/parley_engine" }
-naga = { path = "../../rune/vendor/naga" }
 
 # panic stays "unwind": Rune catches panics internally (image decode, the present worker).
 [profile.release]

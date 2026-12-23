@@ -9,19 +9,10 @@ description = "Concrete signatures for the parts of Rune's API a C ABI can't exp
 name = "rune_ext"
 
 [dependencies]
-rune = { path = "../../rune/crates/rune", default-features = false, features = ["devtools", "media", "cpu-boot"] }
+rune = { path = "../../rune/crates/rune", features = ["devtools", "media", "cpu-boot"] }
 rune-motion = { path = "../../rune/crates/rune-motion" }
 rune-kit = { path = "../../rune/crates/rune-kit" }
 rune-highlights = { path = "../../rune/crates/rune-highlights" }
-wgpu = { version = "~30.0.1", default-features = false }
-parley = { version = "0.12", default-features = false }
 serde_json = { version = "1", default-features = false, features = ["std"] }
 image = { version = "0.25", default-features = false }
 
-# Rune's vendored crates, as its own workspace patches them: a dependency's [patch] doesn't reach
-# the workspace that depends on it, and Rune calls functions only the vendored copies have.
-[patch.crates-io]
-wgpu = { path = "../../rune/vendor/wgpu" }
-wgpu-hal = { path = "../../rune/vendor/wgpu-hal" }
-parley_engine = { path = "../../rune/vendor/parley_engine" }
-naga = { path = "../../rune/vendor/naga" }

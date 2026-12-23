@@ -19,6 +19,7 @@ use rune_kit::{FileNode, FileTree, Kit, Palette, ShortcutRecorder, TreeItem, Tre
 
 static RELEASE: OnceLock<extern "C" fn(usize)> = OnceLock::new();
 static EQUALS: OnceLock<extern "C" fn(usize, usize) -> bool> = OnceLock::new();
+static HASH: OnceLock<extern "C" fn(usize) -> u64> = OnceLock::new();
 
 #[doc(hidden)]
 pub fn set_release(release: extern "C" fn(usize)) {
@@ -28,6 +29,11 @@ pub fn set_release(release: extern "C" fn(usize)) {
 #[doc(hidden)]
 pub fn set_equals(equals: extern "C" fn(usize, usize) -> bool) {
     let _ = EQUALS.set(equals);
+}
+
+#[doc(hidden)]
+pub fn set_hash(hash: extern "C" fn(usize) -> u64) {
+    let _ = HASH.set(hash);
 }
 
 /// A managed object Rune owns; dropping the last clone frees the GC handle. Some Rune APIs take
@@ -59,6 +65,14 @@ impl ManagedFn {
 impl PartialEq for ManagedFn {
     fn eq(&self, other: &Self) -> bool {
         (EQUALS.get().expect("the C# module initializer registers this"))(self.id(), other.id())
+    }
+}
+
+impl Eq for ManagedFn {}
+
+impl std::hash::Hash for ManagedFn {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        state.write_u64((HASH.get().expect("the C# module initializer registers this"))(self.id()));
     }
 }
 
@@ -120,24 +134,24 @@ struct Closures<S: 'static, F, R, A, M> { features: F, render: R, animating: A, 
 
 impl<S: 'static, F, R, A, M> Compositor<S> for Closures<S, F, R, A, M>
 where
-    F: Fn() -> wgpu::Features + 'static,
+    F: Fn() -> rune::wgpu::Features + 'static,
     R: FnMut(&mut Frame<'_, S>) + 'static,
     A: Fn() -> bool + 'static,
-    M: FnMut(&wgpu::Device) -> Option<String> + 'static,
+    M: FnMut(&rune::wgpu::Device) -> Option<String> + 'static,
 {
-    fn features(&self) -> wgpu::Features { (self.features)() }
+    fn features(&self) -> rune::wgpu::Features { (self.features)() }
     fn render(&mut self, f: &mut Frame<'_, S>) { (self.render)(f) }
     fn animating(&self) -> bool { (self.animating)() }
-    fn summary(&mut self, device: &wgpu::Device) -> Option<String> { (self.summary)(device) }
+    fn summary(&mut self, device: &rune::wgpu::Device) -> Option<String> { (self.summary)(device) }
 }
 
 /// covers: App::compositor
 pub fn app_compositor<S: 'static>(
     app: App<S>,
-    features: impl Fn() -> wgpu::Features + 'static,
+    features: impl Fn() -> rune::wgpu::Features + 'static,
     render: impl FnMut(&mut Frame<'_, S>) + 'static,
     animating: impl Fn() -> bool + 'static,
-    summary: impl FnMut(&wgpu::Device) -> Option<String> + 'static,
+    summary: impl FnMut(&rune::wgpu::Device) -> Option<String> + 'static,
 ) -> App<S> {
     app.compositor(Closures { features, render, animating, summary, state: std::marker::PhantomData })
 }
@@ -154,10 +168,10 @@ pub fn system_now() -> std::time::Duration {
 /// covers: WindowSpec::compositor
 pub fn window_compositor<S: 'static>(
     spec: rune::WindowSpec<S>,
-    features: impl Fn() -> wgpu::Features + 'static,
+    features: impl Fn() -> rune::wgpu::Features + 'static,
     render: impl FnMut(&mut Frame<'_, S>) + 'static,
     animating: impl Fn() -> bool + 'static,
-    summary: impl FnMut(&wgpu::Device) -> Option<String> + 'static,
+    summary: impl FnMut(&rune::wgpu::Device) -> Option<String> + 'static,
 ) -> rune::WindowSpec<S> {
     spec.compositor(Closures { features, render, animating, summary, state: std::marker::PhantomData })
 }
@@ -165,10 +179,10 @@ pub fn window_compositor<S: 'static>(
 /// covers: OverlaySpec::compositor
 pub fn overlay_compositor<S: 'static>(
     overlay: OverlaySpec<S>,
-    features: impl Fn() -> wgpu::Features + 'static,
+    features: impl Fn() -> rune::wgpu::Features + 'static,
     render: impl FnMut(&mut Frame<'_, S>) + 'static,
     animating: impl Fn() -> bool + 'static,
-    summary: impl FnMut(&wgpu::Device) -> Option<String> + 'static,
+    summary: impl FnMut(&rune::wgpu::Device) -> Option<String> + 'static,
 ) -> OverlaySpec<S> {
     overlay.compositor(Closures { features, render, animating, summary, state: std::marker::PhantomData })
 }
@@ -176,10 +190,10 @@ pub fn overlay_compositor<S: 'static>(
 /// covers: rune::run_with
 pub fn run_with<S: 'static>(
     spec: AppSpec<S>,
-    features: impl Fn() -> wgpu::Features + 'static,
+    features: impl Fn() -> rune::wgpu::Features + 'static,
     render: impl FnMut(&mut Frame<'_, S>) + 'static,
     animating: impl Fn() -> bool + 'static,
-    summary: impl FnMut(&wgpu::Device) -> Option<String> + 'static,
+    summary: impl FnMut(&rune::wgpu::Device) -> Option<String> + 'static,
 ) {
     rune::run_with(spec, Closures { features, render, animating, summary, state: std::marker::PhantomData });
 }
@@ -268,11 +282,11 @@ pub fn latest_request_if_changed(latest: &rune::Latest<ManagedFn>, key: &Managed
 pub fn runtime_playground_state<S: 'static>(rt: &Runtime<S>) -> Option<ManagedFn> { rt.playground_state::<ManagedFn>().cloned() }
 
 /// covers: Prefs::get
-pub fn prefs_get(prefs: &Prefs, key: &str) -> Option<serde_json::Value> { prefs.get(key) }
+pub fn prefs_get(prefs: &Prefs, key: &str) -> Option<rune::rune_json::Value> { prefs.get(key) }
 /// covers: Prefs::set
-pub fn prefs_set(prefs: &mut Prefs, key: &str, value: &serde_json::Value) -> Result<(), PrefsError> { prefs.set(key, value) }
-pub fn json_parse(text: &str) -> Result<serde_json::Value, String> { serde_json::from_str(text).map_err(|e| e.to_string()) }
-pub fn json_text(value: &serde_json::Value) -> String { value.to_string() }
+pub fn prefs_set(prefs: &mut Prefs, key: &str, value: &rune::rune_json::Value) -> Result<(), PrefsError> { prefs.set(key, value) }
+pub fn json_parse(text: &str) -> Result<rune::rune_json::Value, String> { rune::rune_json::parse_owned(text).map_err(|e| e.to_string()) }
+pub fn json_text(value: &rune::rune_json::Value) -> String { value.to_string() }
 
 // Sequences and tuples
 
@@ -330,7 +344,7 @@ pub fn trace_channels_json(channels: &mut rune_motion::TraceChannels, mut line: 
 // Results and futures
 
 /// Makes the one data variant of `TextureFormat`.
-pub fn texture_format_astc(block: wgpu::AstcBlock, channel: wgpu::AstcChannel) -> wgpu::TextureFormat { wgpu::TextureFormat::Astc { block, channel } }
+pub fn texture_format_astc(block: rune::wgpu::AstcBlock, channel: rune::wgpu::AstcChannel) -> rune::wgpu::TextureFormat { rune::wgpu::TextureFormat::Astc { block, channel } }
 
 /// Waits for a future on this thread. File dialogs answer from another one.
 fn block_on<F: Future>(future: F) -> F::Output {
@@ -448,15 +462,15 @@ pub fn window_with_raw_handle(window: &rune::WindowHandle, f: impl for<'a> FnOnc
 // Rendering hooks
 
 /// covers: Renderer::draw_with
-pub fn renderer_draw_with(r: &Renderer, encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureView, clear: [f32; 4], mut hook: impl FnMut(&mut wgpu::RenderPass<'_>, &EffectSite<'_>)) {
+pub fn renderer_draw_with(r: &Renderer, encoder: &mut rune::wgpu::CommandEncoder, view: &rune::wgpu::TextureView, clear: [f32; 4], mut hook: impl FnMut(&mut rune::wgpu::RenderPass<'_>, &EffectSite<'_>)) {
     r.draw_with(encoder, view, clear, &mut |pass, site| hook(pass, site));
 }
 /// covers: Renderer::draw_range_with
-pub fn renderer_draw_range_with(r: &Renderer, pass: &mut wgpu::RenderPass<'_>, format: wgpu::TextureFormat, start: u32, end: u32, mut hook: impl FnMut(&mut wgpu::RenderPass<'_>, &EffectSite<'_>)) {
+pub fn renderer_draw_range_with(r: &Renderer, pass: &mut rune::wgpu::RenderPass<'_>, format: rune::wgpu::TextureFormat, start: u32, end: u32, mut hook: impl FnMut(&mut rune::wgpu::RenderPass<'_>, &EffectSite<'_>)) {
     r.draw_range_with(pass, format, start..end, &mut |pass, site| hook(pass, site));
 }
 /// covers: Renderer::encode_layers_with
-pub fn renderer_encode_layers_with(r: &Renderer, encoder: &mut wgpu::CommandEncoder, mut hook: impl FnMut(&mut wgpu::RenderPass<'_>, &EffectSite<'_>)) {
+pub fn renderer_encode_layers_with(r: &Renderer, encoder: &mut rune::wgpu::CommandEncoder, mut hook: impl FnMut(&mut rune::wgpu::RenderPass<'_>, &EffectSite<'_>)) {
     r.encode_layers_with(encoder, &mut |pass, site| hook(pass, site));
 }
 
@@ -470,21 +484,21 @@ macro_rules! phases {
 }
 
 /// covers: Renderer::draw_with_backdrop, EffectPhase::Backdrop, EffectPhase::Draw
-pub fn renderer_draw_with_backdrop(r: &Renderer, encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureView, clear: [f32; 4], mut backdrop: impl FnMut(&mut wgpu::CommandEncoder, &EffectSite<'_>), mut draw: impl FnMut(&mut wgpu::RenderPass<'_>, &EffectSite<'_>)) {
+pub fn renderer_draw_with_backdrop(r: &Renderer, encoder: &mut rune::wgpu::CommandEncoder, view: &rune::wgpu::TextureView, clear: [f32; 4], mut backdrop: impl FnMut(&mut rune::wgpu::CommandEncoder, &EffectSite<'_>), mut draw: impl FnMut(&mut rune::wgpu::RenderPass<'_>, &EffectSite<'_>)) {
     r.draw_with_backdrop(encoder, view, clear, phases!(backdrop, draw));
 }
 /// covers: Renderer::encode_layers_with_backdrop
-pub fn renderer_encode_layers_with_backdrop(r: &Renderer, encoder: &mut wgpu::CommandEncoder, mut backdrop: impl FnMut(&mut wgpu::CommandEncoder, &EffectSite<'_>), mut draw: impl FnMut(&mut wgpu::RenderPass<'_>, &EffectSite<'_>)) {
+pub fn renderer_encode_layers_with_backdrop(r: &Renderer, encoder: &mut rune::wgpu::CommandEncoder, mut backdrop: impl FnMut(&mut rune::wgpu::CommandEncoder, &EffectSite<'_>), mut draw: impl FnMut(&mut rune::wgpu::RenderPass<'_>, &EffectSite<'_>)) {
     r.encode_layers_with_backdrop(encoder, phases!(backdrop, draw));
 }
 /// covers: Renderer::draw_target_range_with
 #[allow(clippy::too_many_arguments)]
-pub fn renderer_draw_target_range_with(r: &Renderer, encoder: &mut wgpu::CommandEncoder, view: &wgpu::TextureView, format: wgpu::TextureFormat, load: wgpu::LoadOp<wgpu::Color>, start: u32, end: u32, mut backdrop: impl FnMut(&mut wgpu::CommandEncoder, &EffectSite<'_>), mut draw: impl FnMut(&mut wgpu::RenderPass<'_>, &EffectSite<'_>)) {
+pub fn renderer_draw_target_range_with(r: &Renderer, encoder: &mut rune::wgpu::CommandEncoder, view: &rune::wgpu::TextureView, format: rune::wgpu::TextureFormat, load: rune::wgpu::LoadOp<rune::wgpu::Color>, start: u32, end: u32, mut backdrop: impl FnMut(&mut rune::wgpu::CommandEncoder, &EffectSite<'_>), mut draw: impl FnMut(&mut rune::wgpu::RenderPass<'_>, &EffectSite<'_>)) {
     r.draw_target_range_with(encoder, view, format, load, start..end, phases!(backdrop, draw));
 }
 /// `ImageAtlas` is in a private module, so C# reaches it only through its `Runtime`.
 /// covers: Renderer::upload_images, Runtime.images
-pub fn renderer_upload_images<S: 'static>(r: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue, rt: &mut Runtime<S>) {
+pub fn renderer_upload_images<S: 'static>(r: &mut Renderer, device: &rune::wgpu::Device, queue: &rune::wgpu::Queue, rt: &mut Runtime<S>) {
     r.upload_images(device, queue, &mut rt.images);
 }
 
@@ -541,19 +555,19 @@ pub fn gate_recording<S: 'static>(run: rune::motion_gate::Run<S>) -> Recording {
 
 // What C# needs to make the external types Rune's API takes
 
-pub fn instance_new() -> wgpu::Instance { wgpu::Instance::default() }
-pub fn device_create_encoder(device: &wgpu::Device, label: &str) -> wgpu::CommandEncoder {
-    device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) })
+pub fn instance_new() -> rune::wgpu::Instance { rune::wgpu::Instance::default() }
+pub fn device_create_encoder(device: &rune::wgpu::Device, label: &str) -> rune::wgpu::CommandEncoder {
+    device.create_command_encoder(&rune::wgpu::CommandEncoderDescriptor { label: Some(label) })
 }
-pub fn queue_submit(queue: &wgpu::Queue, encoder: wgpu::CommandEncoder) -> wgpu::SubmissionIndex { queue.submit([encoder.finish()]) }
-pub fn features_empty() -> wgpu::Features { wgpu::Features::empty() }
-pub fn load_clear(color: [f32; 4]) -> wgpu::LoadOp<wgpu::Color> {
-    wgpu::LoadOp::Clear(wgpu::Color { r: color[0] as f64, g: color[1] as f64, b: color[2] as f64, a: color[3] as f64 })
+pub fn queue_submit(queue: &rune::wgpu::Queue, encoder: rune::wgpu::CommandEncoder) -> rune::wgpu::SubmissionIndex { queue.submit([encoder.finish()]) }
+pub fn features_empty() -> rune::wgpu::Features { rune::wgpu::Features::empty() }
+pub fn load_clear(color: [f32; 4]) -> rune::wgpu::LoadOp<rune::wgpu::Color> {
+    rune::wgpu::LoadOp::Clear(rune::wgpu::Color { r: color[0] as f64, g: color[1] as f64, b: color[2] as f64, a: color[3] as f64 })
 }
-pub fn load_keep() -> wgpu::LoadOp<wgpu::Color> { wgpu::LoadOp::Load }
-pub fn action_data_value(value: String) -> rune::accesskit::ActionData { rune::accesskit::ActionData::Value(value.into()) }
-pub fn action_data_number(value: f64) -> rune::accesskit::ActionData { rune::accesskit::ActionData::NumericValue(value) }
-pub fn language_parse(tag: &str) -> Option<parley::fontique::Language> { parley::fontique::Language::parse(tag).ok() }
+pub fn load_keep() -> rune::wgpu::LoadOp<rune::wgpu::Color> { rune::wgpu::LoadOp::Load }
+pub fn action_data_value(value: String) -> rune::rune_a11y::ActionData { rune::rune_a11y::ActionData::Value(value.into()) }
+pub fn action_data_number(value: f64) -> rune::rune_a11y::ActionData { rune::rune_a11y::ActionData::NumericValue(value) }
+pub fn language_parse(tag: &str) -> Option<rune::text::Language> { tag.parse().ok() }
 pub fn io_error(message: String) -> io::Error { io::Error::other(message) }
 pub fn rgb_image(width: u32, height: u32, pixels: Vec<u8>) -> Option<image::RgbImage> { image::RgbImage::from_raw(width, height, pixels) }
 pub fn rgb_image_bytes(image: &image::RgbImage) -> Vec<u8> { image.as_raw().clone() }
@@ -586,10 +600,10 @@ pub fn layer_host_attach<S: 'static>(host: &mut rune::embed::LayerHost<S>, layer
 #[cfg(target_os = "macos")]
 pub fn layer_host_compositor<S: 'static>(
     host: rune::embed::LayerHost<S>,
-    features: impl Fn() -> wgpu::Features + 'static,
+    features: impl Fn() -> rune::wgpu::Features + 'static,
     render: impl FnMut(&mut Frame<'_, S>) + 'static,
     animating: impl Fn() -> bool + 'static,
-    summary: impl FnMut(&wgpu::Device) -> Option<String> + 'static,
+    summary: impl FnMut(&rune::wgpu::Device) -> Option<String> + 'static,
 ) -> rune::embed::LayerHost<S> {
     host.with_compositor(Closures { features, render, animating, summary, state: std::marker::PhantomData })
 }
@@ -948,7 +962,7 @@ pub fn derived_get_or_compute(d: &rune::Selector<ManagedFn>, key: &str, compute:
 /// Runs `f` on the shared window keyed `key`, or returns null when none is open. covers: Runtime::with_window
 pub fn runtime_with_window<S: 'static>(rt: &mut Runtime<S>, key: &str, f: impl FnOnce(&mut Runtime<S>) -> ManagedFn) -> Option<ManagedFn> { rt.with_window(key, f) }
 /// Runs `f` with the device and queue, or returns null once the device is lost. covers: GpuHandle::with
-pub fn gpu_handle_with(handle: &rune::GpuHandle, f: impl FnOnce(&wgpu::Device, &wgpu::Queue) -> ManagedFn) -> Option<ManagedFn> { handle.with(f) }
+pub fn gpu_handle_with(handle: &rune::GpuHandle, f: impl FnOnce(&rune::wgpu::Device, &rune::wgpu::Queue) -> ManagedFn) -> Option<ManagedFn> { handle.with(f) }
 
 // In-app drag payloads: any managed object
 
@@ -1009,7 +1023,7 @@ pub fn set_script_fonts(entries: Vec<(rune::ScriptTag, String)>) { rune::text::s
 // GPU policy
 
 /// A GPU's limits, by the name of each in wgpu: `max_texture_dimension_2d`, `max_buffer_size` and so on.
-pub struct GpuLimits(wgpu::Limits);
+pub struct GpuLimits(rune::wgpu::Limits);
 
 trait Narrow { fn narrow(v: u64) -> Self; }
 impl Narrow for u32 { fn narrow(v: u64) -> u32 { v.try_into().unwrap_or(u32::MAX) } }
@@ -1106,4 +1120,28 @@ pub fn tx_copy_rich_then<S: 'static>(tx: &mut Tx, content: rune::ClipboardConten
 /// covers: Tx::copy_formats_then
 pub fn tx_copy_formats_then<S: 'static>(tx: &mut Tx, offer: rune::ClipboardOffer, on_result: impl FnOnce(&mut S, Option<rune::CopyError>, &mut Tx) + 'static) {
     tx.copy_formats_then(offer, move |s: &mut S, r, tx| on_result(s, r.err(), tx))
+}
+
+/// covers: rune::open_paths_with
+pub fn open_paths_with(application: &str, paths: Vec<String>) -> Result<(), rune::OpenPathError> { rune::open_paths_with(application, paths) }
+
+/// covers: OpenWithRequest::new
+pub fn open_with_request_new(application: &str, paths: Vec<String>) -> rune::OpenWithRequest { rune::OpenWithRequest::new(application, paths) }
+/// covers: OpenWithRequest::arg
+pub fn open_with_request_arg(r: rune::OpenWithRequest, arg: &str) -> rune::OpenWithRequest { r.arg(arg) }
+/// covers: OpenWithRequest::args
+pub fn open_with_request_args(r: rune::OpenWithRequest, args: Vec<String>) -> rune::OpenWithRequest { r.args(args) }
+/// covers: OpenWithRequest::arg_before
+pub fn open_with_request_arg_before(r: rune::OpenWithRequest, arg: &str) -> rune::OpenWithRequest { r.arg_before(arg) }
+/// covers: OpenWithRequest::args_before
+pub fn open_with_request_args_before(r: rune::OpenWithRequest, args: Vec<String>) -> rune::OpenWithRequest { r.args_before(args) }
+/// covers: OpenWithRequest::arg_after
+pub fn open_with_request_arg_after(r: rune::OpenWithRequest, arg: &str) -> rune::OpenWithRequest { r.arg_after(arg) }
+/// covers: OpenWithRequest::args_after
+pub fn open_with_request_args_after(r: rune::OpenWithRequest, args: Vec<String>) -> rune::OpenWithRequest { r.args_after(args) }
+/// covers: Tx::open_paths_with
+pub fn tx_open_paths_with(tx: &mut Tx, application: &str, paths: Vec<String>) -> Result<(), rune::OpenPathError> { tx.open_paths_with(application, paths) }
+/// covers: Tx::open_paths_with_then
+pub fn tx_open_paths_with_then<S: 'static>(tx: &mut Tx, application: &str, paths: Vec<String>, on_result: impl FnOnce(&mut S, Option<rune::OpenPathError>, &mut Tx) + 'static) -> Result<(), rune::OpenPathError> {
+    tx.open_paths_with_then(application, paths, move |s: &mut S, r, tx: &mut Tx| on_result(s, r.err(), tx))
 }

@@ -66,7 +66,7 @@ static void Write(string rustPath, string csPath, string reportPath, string rust
 static string[] Rustdoc(string target)
 {
     var doc = $"target/doc-json/{target}/doc";
-    string[] crates = ["rune", "rune-motion", "rune-kit", "rune-notify", "rune-core", "rune-edit", "rune-gpu", "rune-image", "rune-media", "rune-spell", "rune-text", "rune-kit-core", "rune-transfer", "rune-render", "rune-present", "rune-paint", "rune-window", "rune-staging", "rune-taffy", "rune-a11y", "rune-headless"];
+    string[] crates = ["rune", "rune-motion", "rune-el", "rune-layout", "rune-json", "rune-runtime-a11y", "rune-log", "rune-speech", "rune-font", "rune-codecs", "rune-kit", "rune-notify", "rune-core", "rune-edit", "rune-gpu", "rune-image", "rune-media-av", "rune-media-surface", "rune-spell", "rune-text", "rune-text-types", "rune-kit-core", "rune-transfer", "rune-render-core", "rune-render-fx", "rune-runtime", "rune-runtime-paint", "rune-shell", "rune-host", "rune-cpu-boot", "rune-devtools", "rune-shape", "rune-vector", "rune-present", "rune-paint", "rune-window", "rune-staging", "rune-a11y", "rune-headless"];
     Cargo("rune", "target/doc-json", target, crates.SelectMany(c => new[] { "-p", c }).ToArray());
     Cargo("native/rune-ext", "target/doc-json-ext", target, "-p", "rune-ext");
     File.Copy($"target/doc-json-ext/{target}/doc/rune_ext.json", $"{doc}/rune_ext.json", overwrite: true);

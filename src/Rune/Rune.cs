@@ -420,6 +420,7 @@ public readonly unsafe partial struct App
         Callbacks.Register();
         Native.rune_set_release(&OnRelease);
         Native.rune_set_equals(&OnEquals);
+        Native.rune_set_hash(&OnHash);
     }
 
     // .NET puts the main thread in COM's multithreaded apartment unless Main has [STAThread], which
@@ -449,6 +450,9 @@ public readonly unsafe partial struct App
 
     [UnmanagedCallersOnly]
     private static byte OnEquals(nint a, nint b) => Equals(Interop.Target(a), Interop.Target(b)) ? (byte)1 : (byte)0;
+
+    [UnmanagedCallersOnly]
+    private static ulong OnHash(nint a) => (ulong)(Interop.Target(a)?.GetHashCode() ?? 0);
 
     [UnmanagedCallersOnly]
     private static void OnRelease(nint handle) => GCHandle.FromIntPtr(handle).Free();

@@ -49,6 +49,7 @@ internal static unsafe partial class Native
     [DllImport(Lib)] public static extern void rune_run(nint spec);
     [DllImport(Lib)] public static extern void rune_set_release(delegate* unmanaged<nint, void> release);
     [DllImport(Lib)] public static extern void rune_set_equals(delegate* unmanaged<nint, nint, byte> equals);
+    [DllImport(Lib)] public static extern void rune_set_hash(delegate* unmanaged<nint, ulong> hash);
     [DllImport(Lib)] public static extern uint rune_scene_limit();
     [DllImport(Lib)] public static extern uint rune_selftest_unwind();
     [DllImport(Lib)] public static extern void* rune_pending();

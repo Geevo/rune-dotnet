@@ -13,7 +13,7 @@ sealed partial class Generator(List<Doc> docs)
     static readonly HashSet<string> Denied = [.. File.Exists(DenyFile) ? File.ReadAllLines(DenyFile).Select(l => l.Split('#')[0].Trim()).Where(l => l != "") : []];
     const string DenyFile = "tools/Rune.BindGen/deny.txt";
 
-    static readonly HashSet<string> Split = ["rune_core", "rune_edit", "rune_gpu", "rune_image", "rune_media", "rune_spell", "rune_text", "rune_kit_core", "rune_transfer", "rune_render", "rune_present", "rune_paint", "rune_window", "rune_staging", "rune_taffy", "rune_a11y", "rune_headless"];
+    static readonly HashSet<string> Split = ["rune_core", "rune_el", "rune_layout", "rune_json", "rune_runtime_a11y", "rune_log", "rune_speech", "rune_font", "rune_codecs", "rune_edit", "rune_gpu", "rune_image", "rune_media_av", "rune_media_surface", "rune_spell", "rune_text", "rune_text_types", "rune_kit_core", "rune_transfer", "rune_render_core", "rune_render_fx", "rune_runtime", "rune_runtime_paint", "rune_shell", "rune_host", "rune_cpu_boot", "rune_devtools", "rune_shape", "rune_vector", "rune_present", "rune_paint", "rune_window", "rune_staging", "rune_a11y", "rune_headless"];
 
     readonly Dictionary<string, TypeInfo> _types = [];
     readonly Dictionary<string, (Doc Doc, JsonElement Item, string RustPath, string Module)> _functions = [];
@@ -66,6 +66,11 @@ sealed partial class Generator(List<Doc> docs)
         return null;
     }
 
+    /// <summary>`rune_gpu` mirrors wgpu's types, and a backend's own (Metal, Vulkan, DX12) differ by platform: a handle
+    /// crosses as an opaque external, and the descriptors, pipelines and backend internals aren't bound, as when they were wgpu's.</summary>
+    static bool ForeignGpu(string canon) => canon.StartsWith("rune_gpu::", StringComparison.Ordinal)
+        && canon.Split("::")[1] is "types" or "metal" or "vulkan" or "dx12" or "webgpu" or "noop" or "builtin_dxbc" or "builtin_spv" or "vk_ffi" or "d3d11_interop" or "win_com";
+
     static bool Hidden(JsonElement item) => item.GetProperty("attrs").GetRawText().Contains("doc(hidden)");
 
     void Walk(Doc doc, JsonElement module, string path, string csModule)
@@ -102,12 +107,23 @@ sealed partial class Generator(List<Doc> docs)
                 return;
             }
             Visit(tdoc, target, use.GetProperty("name").GetString(), path, csModule);
+            // A function and a module can share a name (`rune::effect`), and the re-export names both.
+            if (target.GetProperty("inner").TryGetProperty("module", out _) && tdoc.Canon(target.GetProperty("id").GetInt32()) is { } twin)
+            {
+                foreach (var p in tdoc.Paths.EnumerateObject())
+                {
+                    if (p.Value.GetProperty("kind").GetString() == "function" && tdoc.Canon(int.Parse(p.Name)) == twin && tdoc.Item(int.Parse(p.Name)) is { } fn)
+                    {
+                        Visit(tdoc, fn, use.GetProperty("name").GetString(), path, csModule);
+                    }
+                }
+            }
         }
         else if (inner.TryGetProperty("module", out _))
         {
             var key = $"{path}::{name}";
             // One window system's accessibility adapter, which the other platform's build doesn't have: a host's windowing code owns it.
-            if (path.EndsWith("::accesskit") && name is "macos" or "linux" or "windows")
+            if ((path.EndsWith("::accesskit") || path.EndsWith("::rune_a11y")) && name is "macos" or "linux" or "windows")
             {
                 return;
             }
@@ -120,7 +136,7 @@ sealed partial class Generator(List<Doc> docs)
         {
             var id = item.GetProperty("id").GetInt32();
             var canon = doc.Canon(id);
-            if (canon is null)
+            if (canon is null || ForeignGpu(canon) || canon == "rune_json::writer::JsonWriter" || canon.EndsWith("::JsonWriter"))
             {
                 return;
             }
@@ -136,6 +152,10 @@ sealed partial class Generator(List<Doc> docs)
         }
         else if (inner.TryGetProperty("function", out _))
         {
+            if (doc.Canon(item.GetProperty("id").GetInt32()) is { } fn && ForeignGpu(fn))
+            {
+                return;
+            }
             Keep(_functions, doc, item, $"{path}::{name}", csModule);
         }
         else if (inner.TryGetProperty("constant", out _))
@@ -146,6 +166,11 @@ sealed partial class Generator(List<Doc> docs)
 
     static void Keep(Dictionary<string, (Doc, JsonElement, string, string)> items, Doc doc, JsonElement item, string path, string module)
     {
+        // The same function under one path, reached through two re-exports.
+        if (items.Any(i => i.Value.Item3 == path))
+        {
+            return;
+        }
         var key = $"{doc.Crate}:{item.GetProperty("id").GetInt32()}";
         if (!items.TryGetValue(key, out var old) || path.Length < old.Item3.Length)
         {
@@ -205,7 +230,7 @@ sealed partial class Generator(List<Doc> docs)
 
     Kind ClassifyNow(TypeInfo t)
     {
-        if (t.Canon == "rune::el::El")
+        if (t.Canon is "rune::el::El" or "rune_el::el::El")
         {
             return Kind.Element;
         }
@@ -445,6 +470,10 @@ sealed partial class Generator(List<Doc> docs)
             return MakeSeq(Map(doc, slice, ctx, inClosure), isStatic ? SeqMode.StaticSlice : SeqMode.Slice);
         }
         var inner = Map(doc, target, ctx, inClosure);
+        if (inner is Handle && target.TryGetProperty("impl_trait", out _))
+        {
+            return inner;
+        }
         if (mutable)
         {
             throw new Skip("reference to composite");
@@ -589,6 +618,12 @@ sealed partial class Generator(List<Doc> docs)
                     return _pressTx && _types.Values.FirstOrDefault(x => x.Canon.EndsWith("::Tx") || x.Canon == "Tx") is { } tx
                         ? new Closure([new State(true), RefOf(tx, true, true)], null)
                         : new Closure([new State(true)], null);
+                // Rune takes anything that hosts a surface or a view; C# holds the one concrete type of each.
+                case "AsHostedSurface" or "AsHostedNativeView":
+                    var hosted = name == "AsHostedSurface" ? "NativeSurface" : "NativeView";
+                    return _types.Values.FirstOrDefault(x => x.Canon.EndsWith("::" + hosted)) is { } host
+                        ? new Handle(host, false)
+                        : throw new Skip($"trait bound {name}");
                 case "IntoTextStr" or "IntoMemoKey":
                     return new Str(StrMode.Owned);
                 case "Display":

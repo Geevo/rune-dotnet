@@ -60,6 +60,12 @@ pub extern "C" fn rune_set_equals(equals: extern "C" fn(usize, usize) -> bool) {
     rune_ext::set_equals(equals);
 }
 
+/// Hashes a managed object by its `GetHashCode`, for Rune APIs that need `Hash` beside `Eq`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rune_set_hash(hash: extern "C" fn(usize) -> u64) {
+    rune_ext::set_hash(hash);
+}
+
 fn host() -> &'static Callbacks {
     CALLBACKS.get().expect("rune_run sets the callbacks first")
 }
